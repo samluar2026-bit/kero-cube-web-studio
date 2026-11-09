@@ -6,8 +6,8 @@ export function KeroLogo({ className, eager }: { className?: string; eager?: boo
     <img
       src={logo}
       alt="Logo de Kero: una mano azul sosteniendo un cubo"
-      width={1024}
-      height={1024}
+      width={761}
+      height={761}
       loading={eager ? "eager" : "lazy"}
       className={cn("object-contain", className)}
     />
