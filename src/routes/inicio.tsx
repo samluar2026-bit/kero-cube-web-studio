@@ -1,0 +1,324 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import {
+  ArrowRight,
+  BarChart3,
+  Bot,
+  Check,
+  Layers,
+  ShoppingBag,
+  Users,
+  Workflow,
+  X,
+} from "lucide-react";
+
+import { KeroLogo } from "@/components/KeroLogo";
+import { Button } from "@/components/ui/button";
+import { AGE_STORAGE_KEY } from "@/lib/age-gate";
+
+export const Route = createFileRoute("/inicio")({
+  head: () => ({
+    meta: [
+      { title: "Kero — Desarrollo de webs complejas y honestas" },
+      {
+        name: "description",
+        content:
+          "Plataformas, paneles, tiendas e integraciones a medida. Kero construye webs complejas con plazos realistas y sin trucos.",
+      },
+      { property: "og:title", content: "Kero — Desarrollo de webs complejas y honestas" },
+      {
+        property: "og:description",
+        content: "Plataformas y aplicaciones web a medida, construidas con honestidad.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Home,
+});
+
+const builds = [
+  { icon: Users, title: "Plataformas con cuentas", text: "Registro, perfiles, permisos por rol y áreas privadas para cada usuario." },
+  { icon: BarChart3, title: "Paneles y datos", text: "Tableros que muestran lo importante, con datos reales y actualizados." },
+  { icon: ShoppingBag, title: "Tiendas y pagos", text: "Catálogos, carritos, suscripciones y cobros seguros." },
+  { icon: Workflow, title: "Integraciones", text: "Conectamos tu web con las herramientas que ya usas y automatizamos tareas." },
+  { icon: Layers, title: "Herramientas internas", text: "Sistemas a medida para tu equipo: inventarios, reservas, gestión." },
+  { icon: Bot, title: "Funciones con IA", text: "Asistentes, resúmenes y búsquedas inteligentes, solo donde aportan valor." },
+];
+
+const promises = [
+  { title: "Decimos “no” cuando algo no conviene", text: "Si una función no te va a ayudar, te lo diremos antes de construirla." },
+  { title: "Plazos realistas, no optimistas", text: "Preferimos prometer menos y cumplir, que al revés." },
+  { title: "Sin patrones oscuros", text: "Nada de trucos para retener usuarios, casillas premarcadas ni bajas imposibles." },
+  { title: "Tu código y tus datos son tuyos", text: "Todo lo que construimos para ti te pertenece desde el primer día." },
+  { title: "Lenguaje claro", text: "Explicamos cada decisión sin jerga técnica innecesaria." },
+];
+
+const steps = [
+  { n: "01", title: "Escuchar", text: "Entendemos el problema real antes de hablar de soluciones." },
+  { n: "02", title: "Plan por escrito", text: "Qué se hará, qué no, y en qué orden. Sin letra pequeña." },
+  { n: "03", title: "Construir por partes", text: "Ves avances funcionando desde las primeras semanas." },
+  { n: "04", title: "Entregar y acompañar", text: "Lanzamos contigo y seguimos ahí cuando surgen dudas." },
+];
+
+const wontDo = [
+  "Inventar reseñas, cifras o clientes",
+  "Prometer el primer puesto en Google",
+  "Esconder costes o funciones detrás de letra pequeña",
+  "Recoger datos que no necesitas",
+];
+
+function Home() {
+  const navigate = useNavigate();
+  const [status, setStatus] = useState<string | null>(null);
+
+  useEffect(() => {
+    const stored = sessionStorage.getItem(AGE_STORAGE_KEY);
+    if (stored !== "junior" && stored !== "adult") {
+      navigate({ to: "/", replace: true });
+      return;
+    }
+    setStatus(stored);
+  }, [navigate]);
+
+  function changeAge() {
+    sessionStorage.removeItem(AGE_STORAGE_KEY);
+    navigate({ to: "/" });
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      {/* Header */}
+      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
+          <div className="flex items-center gap-2">
+            <KeroLogo eager className="h-9 w-9" />
+            <span className="font-display text-xl font-bold tracking-tight">Kero</span>
+          </div>
+          <nav className="hidden items-center gap-7 text-sm text-muted-foreground md:flex">
+            <a href="#construimos" className="transition-colors hover:text-foreground">Qué construimos</a>
+            <a href="#compromisos" className="transition-colors hover:text-foreground">Compromisos</a>
+            <a href="#proceso" className="transition-colors hover:text-foreground">Cómo trabajamos</a>
+          </nav>
+          <Button variant="outline" size="sm" onClick={changeAge}>
+            Cambiar edad
+          </Button>
+        </div>
+        {status === "junior" && (
+          <div className="border-t bg-accent px-5 py-2 text-center text-xs text-accent-foreground">
+            Estás navegando como usuario de +10. Si quieres empezar un proyecto, hazlo junto a un adulto.
+          </div>
+        )}
+      </header>
+
+      {/* Hero */}
+      <section className="relative overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 bg-grid opacity-50 [mask-image:linear-gradient(to_bottom,black,transparent)]" />
+        <div className="pointer-events-none absolute inset-0 bg-hero" />
+        <div className="relative mx-auto grid max-w-6xl gap-14 px-5 pb-24 pt-20 md:grid-cols-[1.15fr_1fr] md:items-center md:pt-28">
+          <div>
+            <p className="font-mono text-xs uppercase tracking-[0.25em] text-primary">
+              Desarrollo web a medida
+            </p>
+            <h1 className="mt-5 text-5xl font-extrabold leading-[1.02] md:text-7xl">
+              Webs complejas.
+              <br />
+              <span className="text-primary">Hechas con honestidad.</span>
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
+              En Kero diseñamos y desarrollamos plataformas, aplicaciones web y sistemas a medida.
+              Te decimos qué se puede hacer, cuánto esfuerzo lleva y qué no vamos a hacer.
+            </p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Button asChild size="lg" className="h-12 px-6 text-base">
+                <a href="#construimos">
+                  Ver qué construimos <ArrowRight className="ml-1 h-4 w-4" />
+                </a>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
+                <a href="#compromisos">Nuestros compromisos</a>
+              </Button>
+            </div>
+          </div>
+
+          {/* Honest spec sheet */}
+          <div className="rounded-xl border bg-card p-6 font-mono text-sm shadow-card">
+            <div className="flex items-center justify-between border-b pb-4">
+              <span className="text-xs uppercase tracking-widest text-muted-foreground">
+                Ficha de proyecto
+              </span>
+              <span className="rounded bg-accent px-2 py-0.5 text-xs text-accent-foreground">
+                ejemplo
+              </span>
+            </div>
+            <dl className="mt-4 space-y-3">
+              {[
+                ["Proyecto", "Plataforma de reservas"],
+                ["Usuarios", "Clientes + equipo interno"],
+                ["Incluye", "Cuentas, pagos, panel"],
+                ["No incluye", "App nativa (por ahora)"],
+                ["Riesgo conocido", "Integración con proveedor"],
+              ].map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-4">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd className="text-right text-foreground">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="mt-5 border-t pt-4">
+              <p className="text-xs text-muted-foreground">Fases</p>
+              <div className="mt-3 space-y-2">
+                {[
+                  ["Base y cuentas", "w-full"],
+                  ["Reservas y pagos", "w-3/4"],
+                  ["Panel interno", "w-1/2"],
+                ].map(([label, width]) => (
+                  <div key={label}>
+                    <div className="flex justify-between text-xs">
+                      <span>{label}</span>
+                    </div>
+                    <div className="mt-1 h-1.5 rounded-full bg-muted">
+                      <div className={`h-1.5 rounded-full bg-primary ${width}`} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
+              Así de claro es cada plan que te entregamos: lo que entra, lo que no y los riesgos.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* What we build */}
+      <section id="construimos" className="scroll-mt-20 border-t">
+        <div className="mx-auto max-w-6xl px-5 py-24">
+          <div className="max-w-2xl">
+            <p className="font-mono text-xs uppercase tracking-[0.25em] text-primary">Qué construimos</p>
+            <h2 className="mt-4 text-4xl font-bold md:text-5xl">
+              Lo complejo, explicado y bien hecho.
+            </h2>
+            <p className="mt-4 text-muted-foreground">
+              No hacemos plantillas. Construimos webs con lógica real: usuarios, datos, pagos y
+              procesos que tienen que funcionar todos los días.
+            </p>
+          </div>
+          <div className="mt-14 grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-3">
+            {builds.map(({ icon: Icon, title, text }) => (
+              <div key={title} className="bg-card p-7 transition-colors hover:bg-secondary">
+                <Icon className="h-6 w-6 text-primary" strokeWidth={1.75} />
+                <h3 className="mt-5 text-lg font-bold">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Promises */}
+      <section id="compromisos" className="scroll-mt-20 bg-ink text-ink-foreground">
+        <div className="mx-auto grid max-w-6xl gap-14 px-5 py-24 md:grid-cols-[1fr_1.4fr]">
+          <div>
+            <p className="font-mono text-xs uppercase tracking-[0.25em] text-primary-glow">
+              Compromisos
+            </p>
+            <h2 className="mt-4 text-4xl font-bold md:text-5xl">La honestidad no es un eslogan.</h2>
+            <p className="mt-4 text-ink-muted">
+              Son reglas que seguimos en cada proyecto, aunque a veces nos cuesten un cliente.
+            </p>
+          </div>
+          <ol className="divide-y divide-ink-border border-y border-ink-border">
+            {promises.map((p, i) => (
+              <li key={p.title} className="flex gap-6 py-6">
+                <span className="font-mono text-sm text-primary-glow">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <div>
+                  <h3 className="text-lg font-bold">{p.title}</h3>
+                  <p className="mt-1 text-sm text-ink-muted">{p.text}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* Process */}
+      <section id="proceso" className="scroll-mt-20">
+        <div className="mx-auto max-w-6xl px-5 py-24">
+          <p className="font-mono text-xs uppercase tracking-[0.25em] text-primary">Cómo trabajamos</p>
+          <h2 className="mt-4 max-w-2xl text-4xl font-bold md:text-5xl">
+            Cuatro pasos, sin sorpresas.
+          </h2>
+          <div className="mt-14 grid gap-6 md:grid-cols-4">
+            {steps.map((s) => (
+              <div key={s.n} className="relative border-t-2 border-primary pt-6">
+                <span className="font-mono text-sm text-muted-foreground">{s.n}</span>
+                <h3 className="mt-2 text-xl font-bold">{s.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Will / won't */}
+      <section className="border-t bg-secondary/50">
+        <div className="mx-auto grid max-w-6xl gap-6 px-5 py-24 md:grid-cols-2">
+          <div className="rounded-xl border bg-card p-8 shadow-card">
+            <h3 className="text-2xl font-bold">Lo que sí hacemos</h3>
+            <ul className="mt-6 space-y-3 text-sm">
+              {[
+                "Planes por escrito antes de empezar",
+                "Avances visibles y funcionando",
+                "Avisar pronto cuando algo se complica",
+                "Dejarte todo documentado y en tus manos",
+              ].map((t) => (
+                <li key={t} className="flex gap-3">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="rounded-xl border bg-card p-8 shadow-card">
+            <h3 className="text-2xl font-bold">Lo que no hacemos</h3>
+            <ul className="mt-6 space-y-3 text-sm">
+              {wontDo.map((t) => (
+                <li key={t} className="flex gap-3">
+                  <X className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+                  {t}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* Closing */}
+      <section className="border-t">
+        <div className="mx-auto flex max-w-4xl flex-col items-center px-5 py-24 text-center">
+          <KeroLogo className="h-20 w-20" />
+          <h2 className="mt-6 text-4xl font-bold md:text-5xl">
+            Cuéntanos el problema, no la solución.
+          </h2>
+          <p className="mt-4 max-w-xl text-muted-foreground">
+            Las mejores webs empiezan por entender bien qué hay que resolver. Nosotros nos
+            encargamos de la complejidad, y te la explicamos con claridad.
+          </p>
+        </div>
+      </section>
+
+      <footer className="border-t">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-sm text-muted-foreground sm:flex-row">
+          <div className="flex items-center gap-2">
+            <KeroLogo className="h-6 w-6" />
+            <span className="font-display font-bold text-foreground">Kero</span>
+          </div>
+          <p>Webs complejas, hechas con honestidad. © {new Date().getFullYear()} Kero</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
