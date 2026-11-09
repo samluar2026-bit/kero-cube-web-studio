@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Age gate rules (minimum age, adult threshold, validation) live only in `src/lib/age-gate.ts` and are covered by `src/test/age-gate.test.ts`; why: one source of truth for who may enter.
+- `/` is the age-gate welcome screen and `/inicio` is the main site; `/inicio` redirects to `/` when the browser session has no accepted age.
