@@ -1,0 +1,258 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+import { generateJson, type GeminiPart, type GeminiResult } from "./gemini.server";
+
+const FAST_MODEL = "gemini-2.5-flash-lite";
+const THINK_MODEL = "gemini-2.5-flash";
+
+const KERO_IDENTITY = `Eres Kero, la IA de la web Kero, un estudio serio y honesto que crea webs.
+Hablas en español claro, cercano y sin exageraciones. Nunca prometes lo que no puedes hacer.
+Creas webs estáticas (HTML, CSS y JavaScript) que se ven en una vista previa dentro de Kero.
+No puedes publicar dominios, ni crear bases de datos reales, ni enviar correos de verdad.`;
+
+const historySchema = z
+  .array(z.object({ role: z.enum(["user", "kero"]), text: z.string().max(6000) }))
+  .max(20);
+
+const imageSchema = z.object({
+  mimeType: z.string().regex(/^image\/(png|jpeg|webp|gif)$/),
+  data: z.string().max(6_000_000),
+});
+
+const fileSchema = z.object({ path: z.string().max(200), content: z.string().max(400_000) });
+
+const planSchema = z.object({
+  name: z.string().max(200),
+  description: z.string().max(2000),
+  features: z.array(z.string().max(300)).max(20),
+});
+
+function historyText(history: z.infer<typeof historySchema>) {
+  if (history.length === 0) return "(sin mensajes previos)";
+  return history.map((m) => `${m.role === "user" ? "Usuario" : "Kero"}: ${m.text}`).join("\n");
+}
+
+/* ---------- 1. Respuesta inicial ---------- */
+
+export type KeroReply = { reply: string; intent: "build" | "chat" };
+
+export const keroReply = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        prompt: z.string().min(1).max(6000),
+        history: historySchema,
+        hasImage: z.boolean(),
+        hasProject: z.boolean(),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }): Promise<GeminiResult<KeroReply>> => {
+    return generateJson<KeroReply>({
+      model: FAST_MODEL,
+      thinkingBudget: 0,
+      temperature: 0.6,
+      maxOutputTokens: 1024,
+      system: `${KERO_IDENTITY}
+
+Tu tarea ahora: responder al último mensaje del usuario ANTES de ponerte a trabajar.
+- intent = "build" si pide crear una web nueva o cambiar la web actual.
+- intent = "chat" si solo conversa o pregunta algo.
+- Si es "build": 1 o 2 frases diciendo qué vas a hacer, sin listas ni detalles técnicos.
+- Si es "chat": responde de forma completa pero breve (máximo 5 frases).
+${data.hasProject ? "Ya existe una web en esta conversación: si pide cambios, son sobre esa web." : "Todavía no hay ninguna web creada."}
+${data.hasImage ? "El usuario ha adjuntado una imagen." : ""}`,
+      parts: [
+        {
+          text: `Conversación previa:\n${historyText(data.history)}\n\nÚltimo mensaje del usuario:\n${data.prompt}`,
+        },
+      ],
+      schema: {
+        type: "OBJECT",
+        properties: {
+          reply: { type: "STRING" },
+          intent: { type: "STRING", enum: ["build", "chat"] },
+        },
+        required: ["reply", "intent"],
+      },
+    });
+  });
+
+/* ---------- 2. Pensar y crear el plan ---------- */
+
+export type KeroPlan = {
+  name: string;
+  description: string;
+  features: string[];
+  useAttachedIcon: boolean;
+  toolName: string;
+  toolPhrase: string;
+  secretsNeeded: { provider: string; name: string; reason: string }[];
+};
+
+export const keroPlan = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        prompt: z.string().min(1).max(6000),
+        history: historySchema,
+        image: imageSchema.optional(),
+        currentPlan: planSchema.optional(),
+        savedSecretNames: z.array(z.string().max(100)).max(50),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }): Promise<GeminiResult<KeroPlan>> => {
+    const parts: GeminiPart[] = [
+      {
+        text: `Conversación previa:\n${historyText(data.history)}
+
+${data.currentPlan ? `Plan actual de la web:\nNombre: ${data.currentPlan.name}\nDescripción: ${data.currentPlan.description}\n` : ""}
+Secretos ya guardados por el usuario: ${data.savedSecretNames.length ? data.savedSecretNames.join(", ") : "ninguno"}
+
+Petición del usuario:\n${data.prompt}`,
+      },
+    ];
+    if (data.image) parts.push({ inlineData: { mimeType: data.image.mimeType, data: data.image.data } });
+
+    const result = await generateJson<KeroPlan>({
+      model: THINK_MODEL,
+      thinkingBudget: -1,
+      temperature: 0.7,
+      maxOutputTokens: 8192,
+      system: `${KERO_IDENTITY}
+
+Tu tarea ahora: pensar bien la petición y crear el plan de la web.
+- name: nombre de la web (si el usuario no dio uno, invéntalo acorde al negocio). Si ya hay plan y solo pide cambios, mantén el nombre salvo que pida cambiarlo.
+- description: 1 o 2 frases sobre qué es la web y para quién.
+- features: entre 3 y 7 puntos cortos con las secciones o funciones que vas a construir.
+- useAttachedIcon: true SOLO si el usuario adjuntó una imagen Y pide usarla como icono o logo. Si no, false.
+- toolName: nombre corto de la herramienta que vas a usar para escribir los archivos. Lo decides tú (por ejemplo "src").
+- toolPhrase: frase corta del estilo "Estoy usando src en tu cafetería", adaptada a lo que pide.
+- secretsNeeded: SOLO si la petición necesita conectar con un servicio externo que requiere clave de API (por ejemplo mapas, clima, pagos). Para cada uno: provider (nombre del proveedor), name (en MAYUSCULAS_CON_GUIONES, ej. OPENWEATHER_API_KEY), reason (para qué la usarás, en una frase). Como la web funciona en el navegador, pide solo claves públicas o publicables y dilo en reason. No pidas claves que ya estén guardadas. Si no hace falta ninguna, lista vacía.`,
+      parts,
+      schema: {
+        type: "OBJECT",
+        properties: {
+          name: { type: "STRING" },
+          description: { type: "STRING" },
+          features: { type: "ARRAY", items: { type: "STRING" } },
+          useAttachedIcon: { type: "BOOLEAN" },
+          toolName: { type: "STRING" },
+          toolPhrase: { type: "STRING" },
+          secretsNeeded: {
+            type: "ARRAY",
+            items: {
+              type: "OBJECT",
+              properties: {
+                provider: { type: "STRING" },
+                name: { type: "STRING" },
+                reason: { type: "STRING" },
+              },
+              required: ["provider", "name", "reason"],
+            },
+          },
+        },
+        required: [
+          "name",
+          "description",
+          "features",
+          "useAttachedIcon",
+          "toolName",
+          "toolPhrase",
+          "secretsNeeded",
+        ],
+      },
+    });
+
+    if (result.ok) {
+      result.value.useAttachedIcon = Boolean(data.image) && result.value.useAttachedIcon;
+      result.value.secretsNeeded = result.value.secretsNeeded
+        .map((s) => ({ ...s, name: s.name.toUpperCase().replace(/[^A-Z0-9_]/g, "_").slice(0, 80) }))
+        .filter((s) => s.name && !data.savedSecretNames.includes(s.name));
+    }
+    return result;
+  });
+
+/* ---------- 3. Hacer los archivos ---------- */
+
+export type KeroBuild = { files: { path: string; content: string }[]; summary: string };
+
+export const keroBuild = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        prompt: z.string().min(1).max(6000),
+        history: historySchema,
+        plan: planSchema,
+        currentFiles: z.array(fileSchema).max(12).optional(),
+        useIcon: z.boolean(),
+        secretNames: z.array(z.string().max(100)).max(50),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }): Promise<GeminiResult<KeroBuild>> => {
+    const current = data.currentFiles?.length
+      ? `Archivos actuales de la web (modifícalos según la petición y devuelve TODOS los archivos completos):\n${data.currentFiles
+          .map((f) => `--- ${f.path} ---\n${f.content}`)
+          .join("\n\n")}`
+      : "Todavía no hay archivos: crea la web desde cero.";
+
+    const result = await generateJson<KeroBuild>({
+      model: THINK_MODEL,
+      thinkingBudget: 2048,
+      temperature: 0.8,
+      maxOutputTokens: 60000,
+      system: `${KERO_IDENTITY}
+
+Tu tarea ahora: escribir los archivos de la web siguiendo el plan.
+Reglas técnicas:
+- Devuelve como mínimo index.html, styles.css y script.js. Puedes añadir más archivos .css o .js si ayudan a ordenar.
+- index.html enlaza los estilos con <link rel="stylesheet" href="styles.css"> y los scripts con <script src="script.js"></script> (rutas relativas, sin carpetas).
+- Es una sola página: usa secciones con anclas (#menu, #contacto...). No enlaces a otras páginas .html.
+- Diseño moderno, cuidado y adaptado a móvil. Usa Google Fonts por <link> si quieres. No uses imágenes externas: usa degradados, formas CSS, SVG en línea o emojis.
+- ${data.useIcon ? 'El usuario dio su propio icono: úsalo como logo y favicon escribiendo exactamente src="{{KERO_ICON}}" / href="{{KERO_ICON}}".' : "No hay icono del usuario: crea un logo sencillo con SVG en línea o texto."}
+- ${data.secretNames.length ? `Secretos disponibles en el navegador: ${data.secretNames.join(", ")}. Léelos SOLO con window.KERO_SECRETS["NOMBRE"] cuando de verdad haga falta, nunca escribas su valor. Si falta, muestra un aviso amable en la web.` : "No hay secretos disponibles: no uses claves de API."}
+- Honestidad: no inventes reseñas, premios ni cifras de clientes. Si no conoces un dato (dirección, teléfono), pon un texto claro de ejemplo como "Tu dirección aquí".
+- Textos en español salvo que el usuario pida otro idioma.
+- summary: 1 o 2 frases para el usuario contando qué has hecho.`,
+      parts: [
+        {
+          text: `Plan:\nNombre: ${data.plan.name}\nDescripción: ${data.plan.description}\nPuntos:\n- ${data.plan.features.join("\n- ")}
+
+Conversación previa:\n${historyText(data.history)}
+
+Petición del usuario:\n${data.prompt}
+
+${current}`,
+        },
+      ],
+      schema: {
+        type: "OBJECT",
+        properties: {
+          files: {
+            type: "ARRAY",
+            items: {
+              type: "OBJECT",
+              properties: { path: { type: "STRING" }, content: { type: "STRING" } },
+              required: ["path", "content"],
+            },
+          },
+          summary: { type: "STRING" },
+        },
+        required: ["files", "summary"],
+      },
+    });
+
+    if (result.ok) {
+      const files = result.value.files
+        .map((f) => ({ path: f.path.replace(/^\.?\/+/, "").trim(), content: f.content }))
+        .filter((f) => f.path && f.content);
+      if (!files.some((f) => f.path.endsWith(".html"))) {
+        return { ok: false, error: "Kero no generó la página principal. Inténtalo de nuevo." };
+      }
+      result.value.files = files;
+    }
+    return result;
+  });
