@@ -7,11 +7,10 @@ import { Button } from "@/components/ui/button";
 import { buildPreviewDoc, type KeroFile } from "@/lib/kero-preview";
 import { cn } from "@/lib/utils";
 
-function languageFor(path: string) {
-  if (path.endsWith(".html")) return "html";
+function languageFor(path: string): "html" | "css" | "javascript" {
   if (path.endsWith(".css")) return "css";
   if (path.endsWith(".js")) return "javascript";
-  return "text";
+  return "html";
 }
 
 export function PreviewPanel({
@@ -122,7 +121,7 @@ export function PreviewPanel({
           </ul>
           {current && (
             <div className="min-h-0 min-w-0 flex-1 overflow-auto rounded-lg">
-              <CodeBlock code={current.content} language={languageFor(current.path) as "html"} showLineNumbers />
+              <CodeBlock code={current.content} language={languageFor(current.path)} showLineNumbers />
             </div>
           )}
         </div>

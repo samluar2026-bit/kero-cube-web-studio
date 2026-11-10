@@ -1,0 +1,147 @@
+import { AlertTriangle, Check, FileCode2, RotateCcw } from "lucide-react";
+
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
+import { Shimmer } from "@/components/ai-elements/shimmer";
+import { Tool, ToolContent, ToolHeader, ToolInput } from "@/components/ai-elements/tool";
+import { KeroLogo } from "@/components/KeroLogo";
+import { Button } from "@/components/ui/button";
+import type { KeroPlan } from "@/lib/kero.functions";
+import type { KeroFile } from "@/lib/kero-preview";
+import type { KeroSecret } from "@/lib/kero-secrets";
+
+import { SecretsCard } from "./SecretsCard";
+
+export type KeroTurn = {
+  id: string;
+  role: "kero";
+  status: "replying" | "chat" | "thinking" | "secrets" | "building" | "done" | "error";
+  reply?: string;
+  plan?: KeroPlan;
+  thoughtSeconds?: number;
+  secretsResult?: "saved" | "skipped";
+  files?: KeroFile[];
+  summary?: string;
+  error?: string;
+};
+
+export function KeroWorking({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-2.5 py-1">
+      <KeroLogo className="h-7 w-7 animate-pulse" />
+      <Shimmer as="span" className="text-sm font-medium">
+        {label}
+      </Shimmer>
+    </div>
+  );
+}
+
+export function KeroTurnView({
+  turn,
+  onSaveSecrets,
+  onSkipSecrets,
+  onRetry,
+}: {
+  turn: KeroTurn;
+  onSaveSecrets: (secrets: KeroSecret[]) => void;
+  onSkipSecrets: () => void;
+  onRetry: () => void;
+}) {
+  const { plan, status } = turn;
+  const toolStarted = plan && (status === "building" || status === "done" || (status === "error" && turn.secretsResult !== undefined) || (status === "error" && !plan.secretsNeeded.length));
+  const toolState = status === "building" ? "input-available" : status === "error" ? "output-error" : "output-available";
+
+  return (
+    <Message from="assistant">
+      <div className="flex items-center gap-2">
+        <KeroLogo className="h-6 w-6" />
+        <span className="font-display text-sm font-bold">Kero</span>
+      </div>
+      <MessageContent className="w-full gap-4 pl-8">
+        {status === "replying" && !turn.reply ? (
+          <KeroWorking label="Kero está escribiendo…" />
+        ) : (
+          turn.reply && <MessageResponse>{turn.reply}</MessageResponse>
+        )}
+
+        {status === "thinking" && <KeroWorking label="Kero está pensando…" />}
+
+        {plan && (
+          <div className="space-y-2">
+            {turn.thoughtSeconds !== undefined && (
+              <p className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                Pensó durante {turn.thoughtSeconds} s
+              </p>
+            )}
+            <div className="rounded-lg border bg-card p-4 shadow-card">
+              <p className="font-mono text-[11px] uppercase tracking-wider text-primary">Plan</p>
+              <h3 className="mt-1 font-display text-lg font-bold">{plan.name}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>
+              <ul className="mt-3 space-y-1.5 text-sm">
+                {plan.features.map((f) => (
+                  <li key={f} className="flex gap-2">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    {f}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
+
+        {status === "secrets" && plan && (
+          <SecretsCard requests={plan.secretsNeeded} onSave={onSaveSecrets} onSkip={onSkipSecrets} />
+        )}
+        {turn.secretsResult && (
+          <p className="text-xs text-muted-foreground">
+            {turn.secretsResult === "saved"
+              ? "Claves guardadas como secretos. Kero decidirá cuándo usarlas."
+              : "Seguimos sin clave: la web mostrará un aviso donde haría falta."}
+          </p>
+        )}
+
+        {toolStarted && plan && (
+          <div className="space-y-3">
+            <Tool defaultOpen={false} className="mb-0 bg-card">
+              <ToolHeader type="dynamic-tool" toolName={plan.toolName} title={plan.toolPhrase} state={toolState} />
+              <ToolContent>
+                <ToolInput input={{ herramienta: plan.toolName, web: plan.name, puntos: plan.features }} />
+              </ToolContent>
+            </Tool>
+
+            {status === "building" && <KeroWorking label="Kero está haciendo los archivos…" />}
+
+            {turn.files && turn.files.length > 0 && (
+              <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+                {turn.files.map((f) => (
+                  <li key={f.path} className="flex items-center justify-between gap-3 px-3 py-2">
+                    <span className="flex min-w-0 items-center gap-2 font-mono text-xs">
+                      <FileCode2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+                      <span className="truncate">{f.path}</span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary">
+                      <Check className="h-3.5 w-3.5" /> listo
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+        {turn.summary && <MessageResponse>{turn.summary}</MessageResponse>}
+
+        {status === "error" && turn.error && (
+          <div className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-start gap-2 text-sm text-destructive">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              {turn.error}
+            </p>
+            <Button size="sm" variant="outline" onClick={onRetry} className="shrink-0">
+              <RotateCcw /> Intentar de nuevo
+            </Button>
+          </div>
+        )}
+      </MessageContent>
+    </Message>
+  );
+}
