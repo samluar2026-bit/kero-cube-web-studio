@@ -19,6 +19,7 @@ export type KeroTurn = {
   plan?: KeroPlan;
   thoughtSeconds?: number;
   secretsResult?: "saved" | "skipped";
+  buildStarted?: boolean;
   files?: KeroFile[];
   summary?: string;
   error?: string;
@@ -47,7 +48,7 @@ export function KeroTurnView({
   onRetry: () => void;
 }) {
   const { plan, status } = turn;
-  const toolStarted = plan && (status === "building" || status === "done" || (status === "error" && turn.secretsResult !== undefined) || (status === "error" && !plan.secretsNeeded.length));
+  const toolStarted = Boolean(plan && turn.buildStarted);
   const toolState = status === "building" ? "input-available" : status === "error" ? "output-error" : "output-available";
 
   return (
