@@ -139,6 +139,7 @@ function KeroStudio() {
           plan: { name: plan.name, description: plan.description, features: plan.features },
           ...(projectRef.current ? { currentFiles: projectRef.current.files.slice(0, 12) } : {}),
           useIcon: Boolean(iconRef.current),
+          complex: plan.complex,
           secretNames: secretsRef.current.map((s) => s.name),
         },
       });

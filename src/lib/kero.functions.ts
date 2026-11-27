@@ -85,6 +85,7 @@ export type KeroPlan = {
   description: string;
   features: string[];
   useAttachedIcon: boolean;
+  complex: boolean;
   toolName: string;
   toolPhrase: string;
   secretsNeeded: { provider: string; name: string; reason: string }[];
@@ -126,6 +127,7 @@ Tu tarea ahora: pensar bien la petición y crear el plan de la web.
 - description: 1 o 2 frases sobre qué es la web y para quién.
 - features: entre 3 y 7 puntos cortos con las secciones o funciones que vas a construir.
 - useAttachedIcon: true SOLO si el usuario adjuntó una imagen Y pide usarla como icono o logo. Si no, false.
+- complex: true si la web es compleja (varias secciones interactivas, lógica, filtros, carrito, reservas, juegos, paneles...). Para una web sencilla, false.
 - toolName: nombre corto de la herramienta que vas a usar para escribir los archivos. Lo decides tú (por ejemplo "src").
 - toolPhrase: frase corta del estilo "Estoy usando src en tu cafetería", adaptada a lo que pide.
 - secretsNeeded: SOLO si la petición necesita conectar con un servicio externo que requiere clave de API (por ejemplo mapas, clima, pagos). Para cada uno: provider (nombre del proveedor), name (en MAYUSCULAS_CON_GUIONES, ej. OPENWEATHER_API_KEY), reason (para qué la usarás, en una frase). Como la web funciona en el navegador, pide solo claves públicas o publicables y dilo en reason. No pidas claves que ya estén guardadas. Si no hace falta ninguna, lista vacía.`,
@@ -137,6 +139,7 @@ Tu tarea ahora: pensar bien la petición y crear el plan de la web.
           description: { type: "STRING" },
           features: { type: "ARRAY", items: { type: "STRING" } },
           useAttachedIcon: { type: "BOOLEAN" },
+          complex: { type: "BOOLEAN" },
           toolName: { type: "STRING" },
           toolPhrase: { type: "STRING" },
           secretsNeeded: {
@@ -157,6 +160,7 @@ Tu tarea ahora: pensar bien la petición y crear el plan de la web.
           "description",
           "features",
           "useAttachedIcon",
+          "complex",
           "toolName",
           "toolPhrase",
           "secretsNeeded",
@@ -186,6 +190,7 @@ export const keroBuild = createServerFn({ method: "POST" })
         plan: planSchema,
         currentFiles: z.array(fileSchema).max(12).optional(),
         useIcon: z.boolean(),
+        complex: z.boolean().optional(),
         secretNames: z.array(z.string().max(100)).max(50),
       })
       .parse(input),
@@ -200,15 +205,18 @@ export const keroBuild = createServerFn({ method: "POST" })
     const result = await generateJson<KeroBuild>({
       model: THINK_MODEL,
       thinkingLevel: "minimal",
-      maxOutputTokens: 24000,
+      maxOutputTokens: data.complex ? 48000 : 24000,
       system: `${KERO_IDENTITY}
 
 Tu tarea ahora: escribir los archivos de la web siguiendo el plan.
 Reglas técnicas:
-- Devuelve como mínimo index.html, styles.css y script.js. Puedes añadir más archivos .css o .js si ayudan a ordenar.
-- index.html enlaza los estilos con <link rel="stylesheet" href="styles.css"> y los scripts con <script src="script.js"></script> (rutas relativas, sin carpetas).
+${data.complex
+  ? `- MODO COMPLEX CODE: organiza el proyecto en la carpeta src/. Devuelve index.html en la raíz y, dentro de src/, varios archivos: src/styles.css, src/main.js y los módulos .js que hagan falta (src/data.js, src/ui.js...). Añade también src/types.ts con los tipos TypeScript de los datos de la web (documentación del modelo de datos; no se ejecuta en el navegador).
+- index.html enlaza cada archivo con su ruta exacta: <link rel="stylesheet" href="src/styles.css"> y <script src="src/data.js"></script> etc., en orden de dependencia. No uses import/export entre archivos: comparte con variables globales.`
+  : `- Devuelve como mínimo index.html, styles.css y script.js. Puedes añadir más archivos .css o .js si ayudan a ordenar.
+- index.html enlaza los estilos con <link rel="stylesheet" href="styles.css"> y los scripts con <script src="script.js"></script> (rutas relativas, sin carpetas).`}
 - Es una sola página: usa secciones con anclas (#menu, #contacto...). No enlaces a otras páginas .html.
-- Diseño moderno, cuidado y adaptado a móvil. Usa Google Fonts por <link> si quieres. No uses imágenes externas: usa degradados, formas CSS, SVG en línea o emojis.
+- Diseño moderno, cuidado y adaptado a móvil. Usa Google Fonts por <link> si quieres. Si la web necesita fotos reales (comida, lugares, productos, personas), usa imágenes de la web con https://loremflickr.com/ANCHO/ALTO/PALABRA1,PALABRA2?lock=NUMERO (palabras en inglés, ej. https://loremflickr.com/1200/800/coffee,cafe?lock=3; cambia lock para cada foto), con alt descriptivo y object-fit: cover. Si no hacen falta fotos, usa degradados, SVG o formas CSS.
 - ${data.useIcon ? 'El usuario dio su propio icono: úsalo como logo y favicon escribiendo exactamente src="{{KERO_ICON}}" / href="{{KERO_ICON}}".' : "No hay icono del usuario: crea un logo sencillo con SVG en línea o texto."}
 - ${data.secretNames.length ? `Secretos disponibles en el navegador: ${data.secretNames.join(", ")}. Léelos SOLO con window.KERO_SECRETS["NOMBRE"] cuando de verdad haga falta, nunca escribas su valor. Si falta, muestra un aviso amable en la web.` : "No hay secretos disponibles: no uses claves de API."}
 - Honestidad: no inventes reseñas, premios ni cifras de clientes. Si no conoces un dato (dirección, teléfono), pon un texto claro de ejemplo como "Tu dirección aquí".

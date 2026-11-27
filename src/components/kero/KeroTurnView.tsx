@@ -4,6 +4,7 @@ import { Message, MessageContent, MessageResponse } from "@/components/ai-elemen
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { Tool, ToolContent, ToolHeader, ToolInput } from "@/components/ai-elements/tool";
 import { KeroLogo } from "@/components/KeroLogo";
+import complexLogo from "@/assets/kero-logo-complex.png";
 import { Button } from "@/components/ui/button";
 import type { KeroPlan } from "@/lib/kero.functions";
 import type { KeroFile } from "@/lib/kero-preview";
@@ -31,6 +32,20 @@ export function KeroWorking({ label }: { label: string }) {
       <KeroLogo className="h-7 w-7 animate-pulse" />
       <Shimmer as="span" className="text-sm font-medium">
         {label}
+      </Shimmer>
+    </div>
+  );
+}
+
+function KeroComplexWorking() {
+  return (
+    <div className="flex items-center gap-2.5 py-1">
+      <img src={complexLogo} alt="Kero en modo Complex code" width={28} height={28} className="h-7 w-7 animate-pulse object-contain" />
+      <span className="rounded-sm bg-primary px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-primary-foreground">
+        Complex code
+      </span>
+      <Shimmer as="span" className="text-sm font-medium">
+        Kero está haciendo los archivos…
       </Shimmer>
     </div>
   );
@@ -109,7 +124,8 @@ export function KeroTurnView({
               </ToolContent>
             </Tool>
 
-            {status === "building" && <KeroWorking label="Kero está haciendo los archivos…" />}
+            {status === "building" &&
+              (plan.complex ? <KeroComplexWorking /> : <KeroWorking label="Kero está haciendo los archivos…" />)}
 
             {turn.files && turn.files.length > 0 && (
               <ul className="divide-y overflow-hidden rounded-lg border bg-card">

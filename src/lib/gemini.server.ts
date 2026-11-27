@@ -15,7 +15,20 @@ type GenerateOptions = {
   maxOutputTokens?: number;
 };
 
+const FATAL = /clave|límite|no está conectado/i;
+
+/** Retries transient failures (timeouts, 5xx, cut-off JSON) silently before giving up. */
 export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResult<T>> {
+  let last: GeminiResult<T> = { ok: false, error: "Kero no pudo terminar. Inténtalo de nuevo." };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    last = await generateJsonOnce<T>(opts);
+    if (last.ok || FATAL.test(last.error)) return last;
+    await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+  }
+  return last;
+}
+
+async function generateJsonOnce<T>(opts: GenerateOptions): Promise<GeminiResult<T>> {
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const connectionKey = process.env["UDC_GOOGLE_AI_STUDIO_API_KEY"];
   if (!lovableKey || !connectionKey) {
