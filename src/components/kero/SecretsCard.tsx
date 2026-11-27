@@ -56,7 +56,7 @@ export function SecretsCard({
                 </Label>
                 <Input
                   id={`provider-${r.name}`}
-                  value={values[i].provider}
+                  value={values[i]?.provider ?? ""}
                   onChange={(e) => update(i, { provider: e.target.value })}
                   placeholder="Ej. OpenWeather"
                 />
@@ -69,7 +69,7 @@ export function SecretsCard({
                   id={`value-${r.name}`}
                   type="password"
                   autoComplete="off"
-                  value={values[i].value}
+                  value={values[i]?.value ?? ""}
                   onChange={(e) => update(i, { value: e.target.value })}
                   placeholder="Pega tu clave"
                 />

@@ -137,7 +137,7 @@ function KeroStudio() {
           prompt,
           history,
           plan: { name: plan.name, description: plan.description, features: plan.features },
-          currentFiles: projectRef.current?.files.slice(0, 12),
+          ...(projectRef.current ? { currentFiles: projectRef.current.files.slice(0, 12) } : {}),
           useIcon: Boolean(iconRef.current),
           secretNames: secretsRef.current.map((s) => s.name),
         },
@@ -160,7 +160,7 @@ function KeroStudio() {
     const history = historyBefore(userId);
     setTurnsSynced((ts) => [
       ...ts,
-      { id: userId, role: "user", text: prompt, image },
+      { id: userId, role: "user", text: prompt, ...(image ? { image } : {}) },
       { id: keroId, role: "kero", status: "replying" },
     ]);
     setBusy(true);
@@ -181,14 +181,21 @@ function KeroStudio() {
       patchKero(keroId, { status: "thinking", reply: reply.value.reply });
       const started = Date.now();
       const currentPlan = projectRef.current?.plan;
+      const attachedImage = splitDataUrl(image);
       const planned = await planFn({
         data: {
           prompt,
           history,
-          image: splitDataUrl(image) ?? undefined,
-          currentPlan: currentPlan
-            ? { name: currentPlan.name, description: currentPlan.description, features: currentPlan.features }
-            : undefined,
+          ...(attachedImage ? { image: attachedImage } : {}),
+          ...(currentPlan
+            ? {
+                currentPlan: {
+                  name: currentPlan.name,
+                  description: currentPlan.description,
+                  features: currentPlan.features,
+                },
+              }
+            : {}),
           savedSecretNames: secretsRef.current.map((s) => s.name),
         },
       });
@@ -402,7 +409,7 @@ function KeroStudio() {
                 <PromptInputTools>
                   <AttachButton disabled={busy || waitingSecrets} />
                 </PromptInputTools>
-                <PromptInputSubmit status={busy ? "submitted" : undefined} disabled={busy || waitingSecrets} />
+                <PromptInputSubmit status={busy ? "submitted" : "ready"} disabled={busy || waitingSecrets} />
               </PromptInputFooter>
             </PromptInput>
             {composerError && <p className="mt-2 text-xs text-destructive">{composerError}</p>}

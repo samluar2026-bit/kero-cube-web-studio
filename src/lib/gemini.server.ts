@@ -10,10 +10,9 @@ type GenerateOptions = {
   system: string;
   parts: GeminiPart[];
   schema: Record<string, unknown>;
-  /** -1 lets the model decide how long to think; 0 disables thinking. */
-  thinkingBudget: number;
+  /** Gemini 3 reasoning effort. */
+  thinkingLevel: "minimal" | "medium" | "high";
   maxOutputTokens?: number;
-  temperature?: number;
 };
 
 export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResult<T>> {
@@ -39,8 +38,7 @@ export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResu
           responseMimeType: "application/json",
           responseSchema: opts.schema,
           maxOutputTokens: opts.maxOutputTokens ?? 8192,
-          temperature: opts.temperature ?? 0.7,
-          thinkingConfig: { thinkingBudget: opts.thinkingBudget },
+          thinkingConfig: { thinkingLevel: opts.thinkingLevel },
         },
       }),
     });

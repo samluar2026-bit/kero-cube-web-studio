@@ -7,7 +7,7 @@ describe("Kero chat helpers", () => {
     const entries = Array.from({ length: 25 }, (_, i) => ({ role: "user" as const, text: `m${i}` }));
     const history = buildHistory(entries);
     expect(history).toHaveLength(MAX_HISTORY);
-    expect(history[0].text).toBe("m5");
+    expect(history[0]?.text).toBe("m5");
   });
 
   it("drops empty messages", () => {

@@ -16,6 +16,8 @@ export function buildHistory(entries: HistoryEntry[]): HistoryEntry[] {
 export function splitDataUrl(url: string | undefined): { mimeType: string; data: string } | null {
   if (!url) return null;
   const match = /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/.exec(url);
-  if (!match) return null;
-  return { mimeType: match[1], data: match[2] };
+  const mimeType = match?.[1];
+  const data = match?.[2];
+  if (!mimeType || !data) return null;
+  return { mimeType, data };
 }

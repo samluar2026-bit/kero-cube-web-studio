@@ -3,8 +3,8 @@ import { z } from "zod";
 
 import { generateJson, type GeminiPart, type GeminiResult } from "./gemini.server";
 
-const FAST_MODEL = "gemini-2.5-flash-lite";
-const THINK_MODEL = "gemini-2.5-flash";
+const FAST_MODEL = "gemini-3.5-flash-lite";
+const THINK_MODEL = "gemini-3.6-flash";
 
 const KERO_IDENTITY = `Eres Kero, la IA de la web Kero, un estudio serio y honesto que crea webs.
 Hablas en español claro, cercano y sin exageraciones. Nunca prometes lo que no puedes hacer.
@@ -51,8 +51,7 @@ export const keroReply = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<GeminiResult<KeroReply>> => {
     return generateJson<KeroReply>({
       model: FAST_MODEL,
-      thinkingBudget: 0,
-      temperature: 0.6,
+      thinkingLevel: "minimal",
       maxOutputTokens: 1024,
       system: `${KERO_IDENTITY}
 
@@ -118,8 +117,7 @@ Petición del usuario:\n${data.prompt}`,
 
     const result = await generateJson<KeroPlan>({
       model: THINK_MODEL,
-      thinkingBudget: -1,
-      temperature: 0.7,
+      thinkingLevel: "high",
       maxOutputTokens: 8192,
       system: `${KERO_IDENTITY}
 
@@ -201,9 +199,8 @@ export const keroBuild = createServerFn({ method: "POST" })
 
     const result = await generateJson<KeroBuild>({
       model: THINK_MODEL,
-      thinkingBudget: 2048,
-      temperature: 0.8,
-      maxOutputTokens: 60000,
+      thinkingLevel: "minimal",
+      maxOutputTokens: 24000,
       system: `${KERO_IDENTITY}
 
 Tu tarea ahora: escribir los archivos de la web siguiendo el plan.

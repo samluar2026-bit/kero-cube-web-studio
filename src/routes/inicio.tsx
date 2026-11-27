@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -131,9 +131,12 @@ function Home() {
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-12 px-6 text-base">
-                <a href="#construimos">
-                  Ver qué construimos <ArrowRight className="ml-1 h-4 w-4" />
-                </a>
+                <Link to="/kero">
+                  Crear mi web con Kero IA <ArrowRight className="ml-1 h-4 w-4" />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
+                <a href="#construimos">Ver qué construimos</a>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
                 <a href="#compromisos">Nuestros compromisos</a>
