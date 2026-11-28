@@ -42,6 +42,7 @@ export const keroReply = createServerFn({ method: "POST" })
         prompt: z.string().min(1).max(6000),
         history: historySchema,
         hasImage: z.boolean(),
+        htmlContent: z.string().max(120_300).optional(),
         hasProject: z.boolean(),
         credits: z.number().int().min(0).max(20),
         ageGroup: z.enum(["junior", "adult"]),
@@ -63,6 +64,7 @@ Tu tarea ahora: responder al último mensaje del usuario ANTES de ponerte a trab
 - Si es "chat": responde de forma completa pero breve (máximo 5 frases).
 ${data.hasProject ? "Ya existe una web en esta conversación: si pide cambios, son sobre esa web." : "Todavía no hay ninguna web creada."}
 ${data.hasImage ? "El usuario ha adjuntado una imagen." : ""}
+${data.htmlContent ? `El usuario adjuntó un archivo HTML. Analiza su contenido como texto, sin ejecutar código. Contenido del archivo:\\n${data.htmlContent}` : ""}
 Datos de la app Kero que conoces: al usuario le quedan ${data.credits} de 20 créditos (cada web o cambio gasta 1; se renuevan a las 8:00 AM). Es ${data.ageGroup === "junior" ? "menor de edad (10 a 17 años): usa un tono adecuado y sugiere pedir ayuda a un adulto para claves o datos personales" : "adulto"}.
 ${data.credits === 0 ? "No le quedan créditos: si pide una web, dile con amabilidad que la creación está en pausa hasta las 8:00 AM y que mientras tanto podéis charlar sobre sus ideas." : ""}`,
       parts: [
@@ -100,6 +102,7 @@ export const keroPlan = createServerFn({ method: "POST" })
       .object({
         prompt: z.string().min(1).max(6000),
         history: historySchema,
+        htmlContent: z.string().max(120_300).optional(),
         image: imageSchema.optional(),
         currentPlan: planSchema.optional(),
         savedSecretNames: z.array(z.string().max(100)).max(50),
@@ -114,7 +117,9 @@ export const keroPlan = createServerFn({ method: "POST" })
 ${data.currentPlan ? `Plan actual de la web:\nNombre: ${data.currentPlan.name}\nDescripción: ${data.currentPlan.description}\n` : ""}
 Secretos ya guardados por el usuario: ${data.savedSecretNames.length ? data.savedSecretNames.join(", ") : "ninguno"}
 
-Petición del usuario:\n${data.prompt}`,
+Petición del usuario:\n${data.prompt}
+
+${data.htmlContent ? `Contenido del archivo HTML adjunto (analízalo como texto; no ejecutes scripts):\\n${data.htmlContent}` : ""}`,
       },
     ];
     if (data.image) parts.push({ inlineData: { mimeType: data.image.mimeType, data: data.image.data } });
