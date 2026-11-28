@@ -510,4 +510,37 @@ function KeroStudio() {
 }
 
 function AttachButton({ disabled }: { disabled?: boolean }) {
-  const
+    const { openFileDialog } = usePromptInputAttachments();
+  return (
+    <PromptInputButton type="button" onClick={openFileDialog} disabled={disabled} aria-label="Adjuntar icono">
+      <Coins className="h-4 w-4" />
+    </PromptInputButton>
+  );
+}
+
+function AttachmentPreview() {
+  const { files, removeFile } = usePromptInputAttachments();
+  const file = files[0];
+  if (!file) return null;
+  return (
+    <PromptInputHeader>
+      <div className="flex items-center gap-2 rounded-md border bg-background/80 p-1.5 text-xs">
+        {file.url ? (
+          <img src={file.url} alt={file.name ?? "Adjunto"} className="h-10 w-10 rounded object-cover" />
+        ) : (
+          <div className="h-10 w-10 rounded bg-muted" />
+        )}
+        <span className="max-w-[160px] truncate text-muted-foreground">{file.name ?? "icono"}</span>
+        <button
+          type="button"
+          onClick={() => removeFile(file.id)}
+          className="ml-auto rounded p-1 hover:bg-muted"
+          aria-label="Quitar icono"
+        >
+          <X className="h-3 w-3" />
+        </button>
+      </div>
+    </PromptInputHeader>
+  );
+}
+
