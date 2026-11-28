@@ -196,3 +196,21 @@
     linear-gradient(to bottom, color-mix(in oklab, var(--foreground) 6%, transparent) 1px, transparent 1px);
   background-size: 48px 48px;
 }
+
+@keyframes kero-explode {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: var(--kero-to); }
+}
+@keyframes kero-rise {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@utility kero-explode {
+  animation: kero-explode 1.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+@utility kero-rise {
+  animation: kero-rise 0.35s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kero-explode, .kero-rise { animation: none; }
+}

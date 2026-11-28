@@ -3,8 +3,6 @@ import { z } from "zod";
 
 import { generateJson, type GeminiPart, type GeminiResult } from "./gemini.server";
 
-const FAST_MODEL = "gemini-3.5-flash-lite";
-const THINK_MODEL = "gemini-3.6-flash";
 
 const KERO_IDENTITY = `Eres Kero, la IA de la web Kero, un estudio serio y honesto que crea webs.
 Hablas en español claro, cercano y sin exageraciones. Nunca prometes lo que no puedes hacer.
@@ -45,12 +43,14 @@ export const keroReply = createServerFn({ method: "POST" })
         history: historySchema,
         hasImage: z.boolean(),
         hasProject: z.boolean(),
+        credits: z.number().int().min(0).max(20),
+        ageGroup: z.enum(["junior", "adult"]),
       })
       .parse(input),
   )
   .handler(async ({ data }): Promise<GeminiResult<KeroReply>> => {
     return generateJson<KeroReply>({
-      model: FAST_MODEL,
+      kind: "fast",
       thinkingLevel: "minimal",
       maxOutputTokens: 1024,
       system: `${KERO_IDENTITY}
@@ -61,7 +61,9 @@ Tu tarea ahora: responder al último mensaje del usuario ANTES de ponerte a trab
 - Si es "build": 1 o 2 frases diciendo qué vas a hacer, sin listas ni detalles técnicos.
 - Si es "chat": responde de forma completa pero breve (máximo 5 frases).
 ${data.hasProject ? "Ya existe una web en esta conversación: si pide cambios, son sobre esa web." : "Todavía no hay ninguna web creada."}
-${data.hasImage ? "El usuario ha adjuntado una imagen." : ""}`,
+${data.hasImage ? "El usuario ha adjuntado una imagen." : ""}
+Datos de la app Kero que conoces: al usuario le quedan ${data.credits} de 20 créditos (cada web o cambio gasta 1; se renuevan a las 8:00 AM). Es ${data.ageGroup === "junior" ? "menor de edad (10 a 17 años): usa un tono adecuado y sugiere pedir ayuda a un adulto para claves o datos personales" : "adulto"}.
+${data.credits === 0 ? "No le quedan créditos: si pide una web, dile con amabilidad que la creación está en pausa hasta las 8:00 AM y que mientras tanto podéis charlar sobre sus ideas." : ""}`,
       parts: [
         {
           text: `Conversación previa:\n${historyText(data.history)}\n\nÚltimo mensaje del usuario:\n${data.prompt}`,
@@ -117,7 +119,7 @@ Petición del usuario:\n${data.prompt}`,
     if (data.image) parts.push({ inlineData: { mimeType: data.image.mimeType, data: data.image.data } });
 
     const result = await generateJson<KeroPlan>({
-      model: THINK_MODEL,
+      kind: "smart",
       thinkingLevel: "high",
       maxOutputTokens: 8192,
       system: `${KERO_IDENTITY}
@@ -179,7 +181,8 @@ Tu tarea ahora: pensar bien la petición y crear el plan de la web.
 
 /* ---------- 3. Hacer los archivos ---------- */
 
-export type KeroBuild = { files: { path: string; content: string }[]; summary: string };
+export type KeroTouchNames = { search: string; code: string; read: string; browse: string };
+export type KeroBuild = { files: { path: string; content: string }[]; summary: string; touchNames: KeroTouchNames };
 
 export const keroBuild = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
@@ -203,7 +206,7 @@ export const keroBuild = createServerFn({ method: "POST" })
       : "Todavía no hay archivos: crea la web desde cero.";
 
     const result = await generateJson<KeroBuild>({
-      model: THINK_MODEL,
+      kind: "smart",
       thinkingLevel: "minimal",
       maxOutputTokens: data.complex ? 48000 : 24000,
       system: `${KERO_IDENTITY}
@@ -221,7 +224,8 @@ ${data.complex
 - ${data.secretNames.length ? `Secretos disponibles en el navegador: ${data.secretNames.join(", ")}. Léelos SOLO con window.KERO_SECRETS["NOMBRE"] cuando de verdad haga falta, nunca escribas su valor. Si falta, muestra un aviso amable en la web.` : "No hay secretos disponibles: no uses claves de API."}
 - Honestidad: no inventes reseñas, premios ni cifras de clientes. Si no conoces un dato (dirección, teléfono), pon un texto claro de ejemplo como "Tu dirección aquí".
 - Textos en español salvo que el usuario pida otro idioma.
-- summary: 1 o 2 frases para el usuario contando qué has hecho.`,
+- summary: 1 o 2 frases para el usuario contando qué has hecho.
+- touchNames: nombres cortos (1-3 palabras) que tú eliges para tus herramientas de toques finales: search (buscar imágenes en la web), code (editar código), read (leer instrucciones .md), browse (navegar y leer la web).`,
       parts: [
         {
           text: `Plan:\nNombre: ${data.plan.name}\nDescripción: ${data.plan.description}\nPuntos:\n- ${data.plan.features.join("\n- ")}
@@ -245,8 +249,18 @@ ${current}`,
             },
           },
           summary: { type: "STRING" },
+          touchNames: {
+            type: "OBJECT",
+            properties: {
+              search: { type: "STRING" },
+              code: { type: "STRING" },
+              read: { type: "STRING" },
+              browse: { type: "STRING" },
+            },
+            required: ["search", "code", "read", "browse"],
+          },
         },
-        required: ["files", "summary"],
+        required: ["files", "summary", "touchNames"],
       },
     });
 

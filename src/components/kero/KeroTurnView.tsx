@@ -10,18 +10,23 @@ import type { KeroPlan } from "@/lib/kero.functions";
 import type { KeroFile } from "@/lib/kero-preview";
 import type { KeroSecret } from "@/lib/kero-secrets";
 
+import type { KeroTouch } from "@/lib/kero-touches";
+
+import { FinishingTouches } from "./FinishingTouches";
 import { SecretsCard } from "./SecretsCard";
 
 export type KeroTurn = {
   id: string;
   role: "kero";
-  status: "replying" | "chat" | "thinking" | "secrets" | "building" | "done" | "error";
+  status: "replying" | "chat" | "thinking" | "secrets" | "building" | "finishing" | "done" | "paused" | "error";
   reply?: string;
   plan?: KeroPlan;
   thoughtSeconds?: number;
   secretsResult?: "saved" | "skipped";
   buildStarted?: boolean;
   files?: KeroFile[];
+  touches?: KeroTouch[];
+  touchesShown?: number;
   summary?: string;
   error?: string;
 };
@@ -145,7 +150,17 @@ export function KeroTurnView({
           </div>
         )}
 
-        {turn.summary && <MessageResponse>{turn.summary}</MessageResponse>}
+        {turn.touches && turn.touches.length > 0 && (
+          <FinishingTouches touches={turn.touches} shown={turn.touchesShown ?? 0} done={status !== "finishing"} />
+        )}
+
+        {status === "paused" && (
+          <p className="rounded-lg border bg-muted px-3 py-2 text-xs text-muted-foreground">
+            Creación en pausa: no te quedan créditos. Vuelven a las 8:00 AM; mientras, charlamos sobre tus ideas.
+          </p>
+        )}
+
+        {turn.summary && status !== "finishing" && <MessageResponse>{turn.summary}</MessageResponse>}
 
         {status === "error" && turn.error && (
           <div className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3 sm:flex-row sm:items-center sm:justify-between">
