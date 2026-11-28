@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChefHat, Check, Coins, Download, FileCode2, Globe, History as HistoryIcon, MessageSquare, Monitor, Pencil, Plus, Trash2, Wrench, X } from "lucide-react";
+import { ArrowLeft, ChefHat, Coins, Download, FileCode2, Globe, History as HistoryIcon, MessageSquare, Monitor, Pencil, Plus, Trash2, Wrench, X } from "lucide-react";
 
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent } from "@/components/ai-elements/message";
