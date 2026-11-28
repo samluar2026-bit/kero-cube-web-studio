@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, CircleX, FileCode2, RotateCcw, Timer } from "lucide-react";
+import { AlertTriangle, Check, CircleX, ExternalLink, FileCode2, Globe, RotateCcw, Timer } from "lucide-react";
 
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
@@ -20,7 +20,7 @@ import { KeroVideoCanvas } from "./KeroVideoCanvas";
 export type KeroTurn = {
   id: string;
   role: "kero";
-  status: "reading" | "replying" | "chat" | "thinking" | "waiting" | "secrets" | "building" | "checking" | "finishing" | "done" | "paused" | "error";
+  status: "reading" | "replying" | "chat" | "searching" | "webResults" | "thinking" | "waiting" | "secrets" | "building" | "checking" | "finishing" | "done" | "paused" | "error";
   reply?: string;
   plan?: KeroPlan;
   thoughtSeconds?: number;
@@ -35,6 +35,8 @@ export type KeroTurn = {
   timerDurationSeconds?: number;
   timerStartedAt?: number;
   reviewSummary?: string;
+  webSources?: { title: string; uri: string; domain: string }[];
+  searchQueries?: string[];
 };
 
 export function KeroWorking({ label, file }: { label: string; file?: boolean }) {
@@ -143,6 +145,28 @@ export function KeroTurnView({
       </div>
       <MessageContent className="w-full gap-4 pl-8">
         {status === "reading" && <KeroWorking label="Leyendo tu archivo HTML…" file />}
+        {status === "searching" && (
+          <div className="flex items-center gap-3 rounded-xl border bg-card px-3 py-3 shadow-card">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Globe className="h-5 w-5 animate-pulse" /></span>
+            <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Buscando en la web</p><p className="text-xs text-muted-foreground">Consultando páginas y noticias actuales…</p></div>
+            <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
+          </div>
+        )}
+        {turn.webSources && turn.webSources.length > 0 && (
+          <section className="space-y-2 rounded-xl border bg-card p-3 shadow-card">
+            <div className="flex items-center gap-2"><Globe className="h-4 w-4 text-primary" /><p className="text-sm font-semibold">Resultados de la web</p><span className="ml-auto text-xs text-muted-foreground">{turn.webSources.length} fuentes</span></div>
+            {turn.searchQueries && turn.searchQueries.length > 0 && <p className="text-xs text-muted-foreground">Búsqueda: {turn.searchQueries.join(" · ")}</p>}
+            <div className="grid gap-2">
+              {turn.webSources.map((source) => (
+                <a key={source.uri} href={source.uri} target="_blank" rel="noreferrer" className="group flex min-w-0 items-center gap-2 rounded-lg border bg-background px-3 py-2 transition-colors hover:border-primary/50 hover:bg-muted/40">
+                  <Globe className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{source.title}</span><span className="block truncate text-xs text-muted-foreground">{source.domain}</span></span>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-primary" />
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
         {status === "replying" && !turn.reply ? (
           <KeroWorking label="Kero está escribiendo…" />
         ) : (
