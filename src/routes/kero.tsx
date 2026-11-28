@@ -25,7 +25,7 @@ import { useAgeGuard } from "@/hooks/use-age-guard";
 import { MAX_ICON_BYTES, MAX_MESSAGE_CHARS, buildHistory, splitDataUrl, type HistoryEntry } from "@/lib/kero-chat";
 import { CREDITS_KEY, DAILY_CREDITS, nextReset, parseCredits, refresh, spend } from "@/lib/kero-credits";
 import { deriveTouches } from "@/lib/kero-touches";
-import { keroBuild, keroPlan, keroReply, type KeroPlan } from "@/lib/kero.functions";
+import { keroBuild, keroPlan, keroReply, keroReview, type KeroPlan } from "@/lib/kero.functions";
 import type { KeroFile } from "@/lib/kero-preview";
 import { loadSecrets, mergeSecrets, saveSecrets, secretsToRecord, type KeroSecret } from "@/lib/kero-secrets";
 import { cn } from "@/lib/utils";
@@ -115,6 +115,7 @@ function KeroStudio() {
   const replyFn = useServerFn(keroReply);
   const planFn = useServerFn(keroPlan);
   const buildFn = useServerFn(keroBuild);
+  const reviewFn = useServerFn(keroReview);
 
   const [turns, setTurns] = useState<Turn[]>([]);
   const [conversationId, setConversationId] = useState(() => newId());
@@ -327,6 +328,24 @@ function KeroStudio() {
         return;
       }
 
+      patchKero(turnId, { status: "checking", files: result.value.files });
+      let finalFiles = result.value.files;
+      let reviewSummary = "Revisión terminada.";
+      try {
+        const reviewed = await reviewFn({ data: { files: result.value.files.slice(0, 12) } });
+        if (reviewed.ok) {
+          finalFiles = reviewed.value.files;
+          reviewSummary = reviewed.value.repaired
+            ? `Se encontraron y corrigieron ${reviewed.value.issues.length || "varios"} error(es): ${reviewed.value.issues.join("; ")}`
+            : "No se detectaron errores en la revisión del código.";
+        } else {
+          reviewSummary = "La revisión automática no pudo completarse. La web generada se conserva sin cambios.";
+        }
+      } catch (reviewError) {
+        console.error("Kero review failed", reviewError);
+        reviewSummary = "La revisión automática no pudo completarse. La web generada se conserva sin cambios.";
+      }
+
       // Descontar 1 crédito al completar la web
       const remaining = spendCredit();
       setCredits(remaining);
@@ -342,8 +361,8 @@ function KeroStudio() {
       }
       await new Promise((r) => setTimeout(r, 500));
 
-      patchKero(turnId, { status: "done", files: result.value.files, summary: result.value.summary });
-      setProject({ plan, files: result.value.files });
+      patchKero(turnId, { status: "done", files: finalFiles, summary: `${result.value.summary} ${reviewSummary}`, reviewSummary });
+      setProject({ plan, files: finalFiles });
     } catch (error) {
       console.error("Kero build failed", error);
       patchKero(turnId, { status: "error", error: CONNECTION_ERROR });
