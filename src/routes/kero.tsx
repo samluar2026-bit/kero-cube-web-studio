@@ -96,7 +96,15 @@ const SUGGESTIONS = [
   "Haz una imagen de un perro",
 ];
 
-const CONNECTION_ERROR = "No se pudo contactar con Kero. Revisa tu conexión e inténtalo de nuevo.";
+function describeUnexpectedError(error: unknown, phase: string): string {
+  const message = error instanceof Error ? error.message.trim() : "";
+  const detail = message && message !== "Failed to fetch" && message !== "Network Error"
+    ? message.slice(0, 300)
+    : message
+      ? "El navegador o el servidor informó un fallo de red."
+      : "No se recibió un detalle técnico del error.";
+  return "Falló la fase de " + phase + ". " + detail;
+}
 
 function requestedBuildTimerSeconds(prompt: string): number | null {
   const match = prompt.match(/(?:temporizador|timer|espera|esperar|en)\s*(?:de\s*)?(\d{1,4})\s*(segundos?|secs?|s|minutos?|mins?|min)\b/i)
@@ -392,7 +400,7 @@ function KeroStudio() {
       setProject({ plan, files: finalFiles });
     } catch (error) {
       console.error("Kero build failed", error);
-      patchKero(turnId, { status: "error", error: CONNECTION_ERROR });
+      patchKero(turnId, { status: "error", error: describeUnexpectedError(error, "creación de archivos") });
     }
   }
 
@@ -515,7 +523,7 @@ function KeroStudio() {
       await runBuild(keroId, prompt, history, plan);
     } catch (error) {
       console.error("Kero turn failed", error);
-      patchKero(keroId, { status: "error", error: CONNECTION_ERROR });
+      patchKero(keroId, { status: "error", error: describeUnexpectedError(error, "respuesta o planificación") });
     } finally {
       setBusy(false);
     }
