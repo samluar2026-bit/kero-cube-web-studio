@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChefHat, Coins, Download, FileCode2, Globe, History as HistoryIcon, MessageSquare, Monitor, Pencil, Plus, Trash2, Wrench, X } from "lucide-react";
+import { ArrowLeft, ChefHat, Coins, Download, FileCode2, Globe, History as HistoryIcon, MessageSquare, Mic, Monitor, Pencil, Plus, Trash2, Wrench, X } from "lucide-react";
 
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -14,6 +14,7 @@ import {
   PromptInputTextarea,
   PromptInputTools,
   usePromptInputAttachments,
+  usePromptInputController,
   type PromptInputMessage,
 } from "@/components/ai-elements/prompt-input";
 import { KeroLogo } from "@/components/KeroLogo";
@@ -850,6 +851,7 @@ function KeroStudio() {
                     </DropdownMenuContent>
                   </DropdownMenu>
                   <PromptInputButton type="button" onClick={() => htmlFileInputRef.current?.click()} disabled={busy || waitingSecrets} aria-label="Adjuntar archivo HTML" title="Adjuntar archivo HTML"><FileCode2 className="h-4 w-4 text-primary" /></PromptInputButton>
+                  <VoiceInputButton disabled={busy || waitingSecrets} onError={setComposerError} />
                   <AttachButton disabled={busy || waitingSecrets} />
                 </PromptInputTools>
                 <PromptInputSubmit status={busy ? "submitted" : "ready"} disabled={busy || waitingSecrets} />
@@ -880,6 +882,70 @@ El icono azul adjunta archivos HTML de hasta 15 MB. Puedes enviar más archivos 
         <Globe className="h-5 w-5" />
       </Link>
     </div>
+  );
+}
+
+function VoiceInputButton({ disabled, onError }: { disabled?: boolean; onError: (message: string) => void }) {
+  const { textInput } = usePromptInputController();
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef<{ start: () => void; stop: () => void; abort: () => void; onresult: ((event: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null; onerror: ((event: { error: string }) => void) | null; onend: (() => void) | null } | null>(null);
+
+  useEffect(() => () => {
+    recognitionRef.current?.abort();
+    recognitionRef.current = null;
+  }, []);
+
+  function toggleListening() {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const speechWindow = window as typeof window & {
+      SpeechRecognition?: new () => NonNullable<typeof recognitionRef.current>;
+      webkitSpeechRecognition?: new () => NonNullable<typeof recognitionRef.current>;
+    };
+    const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      onError("Este navegador no admite dictado por voz. Prueba con Chrome.");
+      return;
+    }
+    onError("");
+    const recognition = new Recognition();
+    recognition.lang = "es-PE";
+    recognition.continuous = false;
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results).map((result) => result[0].transcript).join(" ").trim();
+      if (transcript) textInput.setInput(transcript);
+    };
+    recognition.onerror = (event) => {
+      setListening(false);
+      onError(event.error === "not-allowed"
+        ? "No se concedió permiso para usar el micrófono. Actívalo en los permisos del navegador."
+        : "No se pudo reconocer la voz. Comprueba el micrófono e inténtalo otra vez.");
+    };
+    recognition.onend = () => setListening(false);
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+      setListening(true);
+    } catch {
+      setListening(false);
+      onError("No se pudo iniciar el micrófono. Inténtalo otra vez.");
+    }
+  }
+
+  return (
+    <PromptInputButton
+      type="button"
+      onClick={toggleListening}
+      disabled={disabled}
+      aria-label={listening ? "Detener dictado por voz" : "Dictar mensaje por voz"}
+      title={listening ? "Detener dictado" : "Hablar con el micrófono"}
+      className={listening ? "bg-blue-600 text-white hover:bg-blue-700" : ""}
+    >
+      <Mic className={cn("h-4 w-4", listening ? "text-white" : "text-primary")} />
+    </PromptInputButton>
   );
 }
 
