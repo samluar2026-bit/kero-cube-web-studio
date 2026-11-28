@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, FileCode2, RotateCcw, Timer } from "lucide-react";
+import { AlertTriangle, Check, CircleX, FileCode2, RotateCcw, Timer } from "lucide-react";
 
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
@@ -20,7 +20,7 @@ import { KeroVideoCanvas } from "./KeroVideoCanvas";
 export type KeroTurn = {
   id: string;
   role: "kero";
-  status: "replying" | "chat" | "thinking" | "waiting" | "secrets" | "building" | "finishing" | "done" | "paused" | "error";
+  status: "replying" | "chat" | "thinking" | "waiting" | "secrets" | "building" | "checking" | "finishing" | "done" | "paused" | "error";
   reply?: string;
   plan?: KeroPlan;
   thoughtSeconds?: number;
@@ -34,6 +34,7 @@ export type KeroTurn = {
   illustration?: { title: string; dataUrl: string };
   timerDurationSeconds?: number;
   timerStartedAt?: number;
+  reviewSummary?: string;
 };
 
 export function KeroWorking({ label }: { label: string }) {
@@ -102,6 +103,12 @@ export function KeroTurnView({
         )}
 
         {status === "thinking" && <KeroWorking label="Kero está pensando…" />}
+        {status === "checking" && (
+          <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-3 text-sm">
+            <CircleX className="h-5 w-5 shrink-0 text-destructive" />
+            <KeroWorking label="Buscando errores y corrigiendo el código…" />
+          </div>
+        )}
         {status === "waiting" && turn.timerDurationSeconds !== undefined && turn.timerStartedAt !== undefined && (
           <div className="flex items-center gap-3 rounded-xl border bg-card p-4 shadow-card animate-in fade-in slide-in-from-bottom-2 duration-500">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
