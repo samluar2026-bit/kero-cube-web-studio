@@ -82,8 +82,32 @@ export async function listConversations(): Promise<StoredConversation[]> {
       const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
       request.onsuccess = () => {
         const byId = new Map<string, StoredConversation>();
-        for (const item of fallback) byId.set(item.id, item);
         for (const item of request.result as StoredConversation[]) byId.set(item.id, item);
+        for (const backup of fallback) {
+          const stored = byId.get(backup.id);
+          if (!stored) {
+            byId.set(backup.id, backup);
+          } else if (backup.updatedAt > stored.updatedAt) {
+            const storedTurns = new Map(
+              stored.turns
+                .filter((turn): turn is Record<string, unknown> => Boolean(turn) && typeof turn === "object")
+                .map((turn) => [String(turn.id), turn]),
+            );
+            const mergedTurns = backup.turns.map((turn) => {
+              if (!turn || typeof turn !== "object") return turn;
+              const compact = turn as Record<string, unknown>;
+              const full = storedTurns.get(String(compact.id));
+              return full ? { ...full, ...compact } : compact;
+            });
+            byId.set(backup.id, {
+              ...stored,
+              ...backup,
+              project: backup.project ?? stored.project,
+              icon: backup.icon ?? stored.icon,
+              turns: mergedTurns,
+            });
+          }
+        }
         resolve([...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt));
         db.close();
       };
