@@ -17,30 +17,56 @@ type GenerateOptions = {
   maxOutputTokens?: number;
 };
 
-type Attempt<T> = { ok: true; value: T } | { ok: false; status: number; truncated?: boolean };
+type Attempt<T> =
+  | { ok: true; value: T }
+  | { ok: false; status: number; provider: ModelRef["provider"]; model: string; reason?: "missing_key" | "network" | "invalid_response"; truncated?: boolean };
 
-const GENERIC = "Kero no pudo terminar ahora mismo. Inténtalo de nuevo en un momento.";
+function describeFailures(failures: Extract<Attempt<never>, { ok: false }>[]): string {
+  const groups = new Map<string, { provider: string; statuses: Set<number>; reasons: Set<string> }>();
+  for (const failure of failures) {
+    const group = groups.get(failure.provider) ?? { provider: failure.provider === "gemini" ? "Gemini" : "Groq", statuses: new Set<number>(), reasons: new Set<string>() };
+    if (failure.status > 0) group.statuses.add(failure.status);
+    if (failure.reason) group.reasons.add(failure.reason);
+    groups.set(failure.provider, group);
+  }
+  const details = [...groups.values()].map((group) => {
+    const reasons = [...group.reasons].map((reason) => reason === "missing_key" ? "falta la credencial del proveedor" : reason === "network" ? "fallo de red o del gateway" : "respuesta inválida del proveedor");
+    const statuses = [...group.statuses].map((status) => {
+      if (status === 400) return "HTTP 400: petición rechazada";
+      if (status === 401) return "HTTP 401: credencial no autorizada";
+      if (status === 403) return "HTTP 403: permiso denegado";
+      if (status === 404) return "HTTP 404: modelo o endpoint no disponible";
+      if (status === 408) return "HTTP 408: tiempo de espera agotado";
+      if (status === 429) return "HTTP 429: límite o cuota alcanzados";
+      if (status >= 500) return "HTTP " + status + ": error interno del proveedor";
+      return "HTTP " + status + ": error del proveedor";
+    });
+    return group.provider + ": " + ([...new Set([...reasons, ...statuses])].join(", ") || "fallo sin código disponible");
+  });
+  if (failures.some((failure) => failure.truncated)) return "La respuesta generada superó el límite de longitud. Pide una versión más sencilla.";
+  return details.length ? "Kero no pudo completar la petición. Diagnóstico: " + details.join(" | ") + "." : "Kero no pudo completar la petición: no se recibió información de error del proveedor.";
+}
 
 export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResult<T>> {
   const lovableKey = process.env["LOVABLE_API_KEY"];
-  if (!lovableKey) return { ok: false, error: "Kero no está conectado todavía." };
+  if (!lovableKey) return { ok: false, error: "Falta la credencial del gateway de Lovable en la configuración del servidor (LOVABLE_API_KEY)." };
   const hasImage = opts.parts.some((p) => "inlineData" in p);
-  let truncated = false;
+  const failures: Extract<Attempt<never>, { ok: false }>[] = [];
 
   for (const ref of modelChain(opts.kind)) {
     if (ref.provider === "groq" && hasImage && ref.model !== "qwen/qwen3.8-27b") continue;
     const attempt = await callModel<T>(ref, opts, lovableKey);
     if (attempt.ok) return attempt;
-    if (attempt.truncated) truncated = true;
+    failures.push(attempt);
     console.warn(`Kero model ${ref.provider}/${ref.model} failed [${attempt.status}], trying next`);
     if (!shouldTryNextModel(attempt.status)) break;
   }
-  return { ok: false, error: truncated ? "La web salió demasiado larga. Pide a Kero una versión más sencilla." : GENERIC };
+  return { ok: false, error: describeFailures(failures) };
 }
 
 async function callModel<T>(ref: ModelRef, opts: GenerateOptions, lovableKey: string): Promise<Attempt<T>> {
   const key = process.env[ref.provider === "gemini" ? "UDC_GOOGLE_AI_STUDIO_API_KEY" : "UDC_GROQ_API_KEY"];
-  if (!key) return { ok: false, status: 0 };
+  if (!key) return { ok: false, status: 0, provider: ref.provider, model: ref.model, reason: "missing_key" };
   const headers = { "Content-Type": "application/json", Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": key };
   try {
     if (ref.provider === "gemini") {
@@ -63,14 +89,14 @@ async function callModel<T>(ref: ModelRef, opts: GenerateOptions, lovableKey: st
       });
       if (!res.ok) {
         console.error(`Gemini ${ref.model} [${res.status}]: ${(await res.text()).slice(0, 500)}`);
-        return { ok: false, status: res.status };
+        return { ok: false, status: res.status, provider: ref.provider, model: ref.model };
       }
       const json = (await res.json()) as {
         candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
       };
       const c = json.candidates?.[0];
       const text = (c?.content?.parts ?? []).filter((p) => !p.thought && p.text).map((p) => p.text).join("");
-      return parse<T>(text, c?.finishReason === "MAX_TOKENS");
+      return parse<T>(text, c?.finishReason === "MAX_TOKENS", ref);
     }
 
     const userContent = opts.parts.map((p) =>
@@ -97,23 +123,23 @@ async function callModel<T>(ref: ModelRef, opts: GenerateOptions, lovableKey: st
     });
     if (!res.ok) {
       console.error(`Groq ${ref.model} [${res.status}]: ${(await res.text()).slice(0, 500)}`);
-      return { ok: false, status: res.status };
+      return { ok: false, status: res.status, provider: ref.provider, model: ref.model };
     }
     const json = (await res.json()) as { choices?: { message?: { content?: string }; finish_reason?: string }[] };
     const choice = json.choices?.[0];
-    return parse<T>(choice?.message?.content ?? "", choice?.finish_reason === "length");
+    return parse<T>(choice?.message?.content ?? "", choice?.finish_reason === "length", ref);
   } catch (error) {
     console.error(`${ref.provider} ${ref.model} request failed`, error);
-    return { ok: false, status: 503 };
+    return { ok: false, status: 0, provider: ref.provider, model: ref.model, reason: "network" };
   }
 }
 
-function parse<T>(text: string, truncated: boolean): Attempt<T> {
-  if (!text) return { ok: false, status: 502, truncated };
+function parse<T>(text: string, truncated: boolean, ref: ModelRef): Attempt<T> {
+  if (!text) return { ok: false, status: 502, provider: ref.provider, model: ref.model, reason: "invalid_response", truncated };
   try {
     return { ok: true, value: JSON.parse(text) as T };
   } catch {
-    return { ok: false, status: 502, truncated };
+    return { ok: false, status: 502, provider: ref.provider, model: ref.model, reason: "invalid_response", truncated };
   }
 }
 
