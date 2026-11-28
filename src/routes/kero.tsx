@@ -29,7 +29,7 @@ import { useAgeGuard } from "@/hooks/use-age-guard";
 import { MAX_ICON_BYTES, MAX_MESSAGE_CHARS, buildHistory, splitDataUrl, type HistoryEntry } from "@/lib/kero-chat";
 import { CREDITS_KEY, DAILY_CREDITS, nextReset, parseCredits, refresh, spend, readBlackFridayBonus, spendBlackFridayBonus } from "@/lib/kero-credits";
 import { deriveTouches } from "@/lib/kero-touches";
-import { keroBuild, keroPlan, keroReply, keroReview, type KeroPlan } from "@/lib/kero.functions";
+import { keroBuild, keroPlan, keroReply, keroReview, keroWebSearch, type KeroPlan } from "@/lib/kero.functions";
 import type { KeroFile } from "@/lib/kero-preview";
 import { loadSecrets, mergeSecrets, saveSecrets, secretsToRecord, type KeroSecret } from "@/lib/kero-secrets";
 import { cn } from "@/lib/utils";
@@ -109,6 +109,11 @@ function describeUnexpectedError(error: unknown, phase: string): string {
   return "Falló la fase de " + phase + ". " + detail;
 }
 
+function requestsWebSearch(prompt: string): boolean {
+  return /\b(busca|buscar|búscame|investiga|consulta)\b[\s\S]{0,90}\b(en la web|en internet|noticias|fuentes)\b/i.test(prompt)
+    || /\b(busca|buscar|búscame)\s+(?:en\s+)?(?:la\s+)?web\b/i.test(prompt);
+}
+
 function requestedBuildTimerSeconds(prompt: string): number | null {
   const match = prompt.match(/(?:temporizador|timer|espera|esperar|en)\s*(?:de\s*)?(\d{1,4})\s*(segundos?|secs?|s|minutos?|mins?|min)\b/i)
     ?? prompt.match(/(\d{1,4})\s*(segundos?|secs?|s|minutos?|mins?|min)\b/i);
@@ -127,6 +132,7 @@ function KeroStudio() {
   const status = useAgeGuard();
 
   const replyFn = useServerFn(keroReply);
+  const webSearchFn = useServerFn(keroWebSearch);
   const planFn = useServerFn(keroPlan);
   const buildFn = useServerFn(keroBuild);
   const reviewFn = useServerFn(keroReview);
@@ -245,7 +251,7 @@ function KeroStudio() {
       if (active) {
         const restoredTurns = (active.turns as Turn[]).map((turn) => {
           if (turn.role !== "kero") return turn;
-          if (["replying", "thinking", "waiting", "secrets", "building", "finishing"].includes(turn.status)) {
+          if (["replying", "searching", "thinking", "waiting", "secrets", "building", "finishing"].includes(turn.status)) {
             return { ...turn, status: "paused" as const };
           }
           return turn;
@@ -478,6 +484,17 @@ function KeroStudio() {
         });
         await new Promise((resolve) => setTimeout(resolve, 350));
         patchKero(keroId, { illustration: createKeroIllustration(prompt) });
+        return;
+      }
+
+      if (requestsWebSearch(prompt)) {
+        patchKero(keroId, { status: "searching" });
+        const searched = await webSearchFn({ data: { prompt, history } });
+        if (!searched.ok) {
+          patchKero(keroId, { status: "chat", reply: "No pude completar una búsqueda web verificable. " + searched.error });
+          return;
+        }
+        patchKero(keroId, { status: "webResults", reply: searched.value.answer, webSources: searched.value.sources, searchQueries: searched.value.queries });
         return;
       }
 
