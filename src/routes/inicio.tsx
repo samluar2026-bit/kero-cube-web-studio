@@ -144,7 +144,10 @@ function Home() {
       {/* Header */}
       <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
+            <Button type="button" size="icon" aria-label="Abrir APK Hash Checker" title="APK Hash Checker" onClick={() => { setShowApkChecker(true); setApkReport(null); setApkError(null); }} className="h-10 w-10 bg-primary text-primary-foreground shadow-sm hover:bg-primary/90">
+              <Virus className="h-5 w-5" />
+            </Button>
             <KeroLogo eager className="h-9 w-9" />
             <span className="font-display text-xl font-bold tracking-tight">Kero</span>
           </div>
@@ -366,6 +369,20 @@ function Home() {
         </div>
       </section>
 
+      {showApkChecker && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-[#0B152C]/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="apk-checker-title">
+          <section className="relative my-auto w-full max-w-2xl rounded-2xl border border-[#DCE5F2] bg-[#F4F7FB] p-5 text-[#0B152C] shadow-2xl sm:p-8">
+            <Button type="button" variant="ghost" size="icon" aria-label="Cerrar analizador" onClick={() => { if (!apkBusy) setShowApkChecker(false); }} className="absolute right-3 top-3 text-[#4E5969] hover:bg-[#E7EEF8]"><X className="h-5 w-5" /></Button>
+            <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1256D8] text-white"><Virus className="h-6 w-6" /></div><div><p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#1256D8]">Kero Security</p><h2 id="apk-checker-title" className="text-2xl font-bold">APK Hash Checker</h2></div></div>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#4E5969]">Calcula la huella SHA-256 del APK y revisa su cabecera ZIP. El archivo se procesa localmente en este navegador.</p>
+            <label htmlFor="kero-apk-file" className="mt-6 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#9DB9E8] bg-white px-5 py-8 text-center hover:border-[#1256D8] hover:bg-[#F8FAFF]"><Upload className="h-8 w-8 text-[#1256D8]" /><span className="mt-3 font-semibold">Subir archivo APK</span><span className="mt-1 text-xs text-[#4E5969]">Selecciona un archivo .apk · Máximo 200 MB</span><input id="kero-apk-file" type="file" accept=".apk,application/vnd.android.package-archive" className="sr-only" disabled={apkBusy} onChange={(event) => { void analyzeApk(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
+            {apkBusy && <div className="my-7 flex flex-col items-center rounded-xl border border-[#DCE5F2] bg-white px-4 py-8 text-center"><div className="relative flex h-20 w-20 items-center justify-center"><span className="absolute inset-0 animate-ping rounded-full bg-[#1256D8]/15" /><div className="relative flex h-16 w-16 animate-spin items-center justify-center rounded-full border-4 border-[#DCE5F2] border-t-[#1256D8]"><FileSearch className="h-7 w-7 text-[#1256D8]" /></div></div><p className="mt-4 font-semibold">Analizando APK…</p><p className="mt-1 text-xs text-[#4E5969]">Calculando SHA-256 y revisando la cabecera</p></div>}
+            {apkError && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{apkError}</p>}
+            {apkReport && <div className="mt-6 space-y-3"><div className="flex items-center gap-2 rounded-lg border border-[#B8D3C4] bg-[#EFF8F2] p-3 text-sm text-[#205A39]"><ShieldCheck className="h-5 w-5" /><span className="font-semibold">Análisis del archivo completado</span></div><div className="rounded-xl border border-[#DCE5F2] bg-white p-4"><p className="text-xs text-[#4E5969]">Archivo analizado</p><p className="mt-1 break-all font-semibold">{apkReport.name}</p><div className="mt-3 grid grid-cols-2 gap-3 text-sm"><div><p className="text-xs text-[#4E5969]">Tamaño</p><p className="font-semibold">{(apkReport.size / 1024 / 1024).toFixed(2)} MB</p></div><div><p className="text-xs text-[#4E5969]">Cabecera ZIP</p><p className="font-semibold">{apkReport.zipValid ? "Reconocida" : "No reconocida"}</p></div></div><div className="mt-4 border-t border-[#E7EDF5] pt-3"><p className="text-xs text-[#4E5969]">Hash SHA-256</p><p className="mt-1 break-all font-mono text-xs leading-relaxed">{apkReport.hash}</p><Button type="button" variant="outline" size="sm" className="mt-3 border-[#C9D8EE] text-[#1256D8]" onClick={() => void navigator.clipboard.writeText(apkReport.hash)}><Copy className="mr-2 h-3.5 w-3.5" />Copiar hash</Button></div></div><div className="rounded-xl border border-[#DCE5F2] bg-white p-4"><h3 className="font-semibold">Permisos y contenido interno</h3><p className="mt-1 text-sm leading-relaxed text-[#4E5969]">Todavía no se extraen. La lectura de permisos requiere decodificar el AndroidManifest.xml binario del APK; esta versión no afirma haberlo analizado.</p></div><p className="text-xs leading-relaxed text-[#4E5969]">Importante: el hash identifica el archivo, pero no indica si es seguro. Una cabecera ZIP válida tampoco demuestra que esté libre de malware.</p></div>}
+            {!apkReport && !apkBusy && <p className="mt-5 text-center text-xs text-[#4E5969]">El APK no se ejecuta ni instala. Este comprobador calcula su hash y revisa la cabecera del archivo.</p>}
+          </section>
+        </div>
+      )}
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-sm text-muted-foreground sm:flex-row">
           <div className="flex items-center gap-2">
