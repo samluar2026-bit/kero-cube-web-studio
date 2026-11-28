@@ -42,3 +42,31 @@ export function parseCredits(raw: string | null): CreditState | null {
     return null;
   }
 }
+
+
+export const BLACK_FRIDAY_BONUS = 90;
+export const BLACK_FRIDAY_BONUS_KEY = "kero-black-friday-bonus";
+export const BLACK_FRIDAY_CLAIMED_KEY = "kero-black-friday-claimed";
+
+/** Grants the one-time Black Friday bonus on this browser. */
+export function claimBlackFridayBonus(): boolean {
+  if (typeof window === "undefined") return false;
+  if (localStorage.getItem(BLACK_FRIDAY_CLAIMED_KEY) === "true") return false;
+  localStorage.setItem(BLACK_FRIDAY_BONUS_KEY, String(BLACK_FRIDAY_BONUS));
+  localStorage.setItem(BLACK_FRIDAY_CLAIMED_KEY, "true");
+  return true;
+}
+
+export function readBlackFridayBonus(): number {
+  if (typeof window === "undefined") return 0;
+  const amount = Number(localStorage.getItem(BLACK_FRIDAY_BONUS_KEY) ?? 0);
+  return Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
+}
+
+/** Spend promotional credits before the daily allowance. */
+export function spendBlackFridayBonus(): boolean {
+  const remaining = readBlackFridayBonus();
+  if (remaining <= 0 || typeof window === "undefined") return false;
+  localStorage.setItem(BLACK_FRIDAY_BONUS_KEY, String(remaining - 1));
+  return true;
+}
