@@ -15,7 +15,7 @@ import {
 import { KeroLogo } from "@/components/KeroLogo";
 import { Button } from "@/components/ui/button";
 import { AGE_STORAGE_KEY } from "@/lib/age-gate";
-import { claimBlackFridayBonus } from "@/lib/kero-credits";
+import { acknowledgeBlackFridayBonus, claimBlackFridayBonus } from "@/lib/kero-credits";
 
 export const Route = createFileRoute("/inicio")({
   head: () => ({
@@ -96,7 +96,7 @@ function Home() {
         <p className="mt-3 text-3xl font-bold tracking-tight text-white">Kero</p>
         <h1 className="mt-10 max-w-md text-2xl font-bold leading-tight sm:text-3xl">¡Kero también se une al Black Friday!</h1>
         <p className="mt-4 max-w-sm text-base leading-relaxed text-white/80">Te hemos regalado <strong className="text-white">90 créditos</strong> para que sigas creando webs.</p>
-        <Button type="button" onClick={() => setShowBlackFriday(false)} className="mt-9 min-w-36 bg-green-500 px-8 text-base font-bold text-black hover:bg-green-400">OK</Button>
+        <Button type="button" onClick={() => { acknowledgeBlackFridayBonus(); setShowBlackFriday(false); }} className="mt-9 min-w-36 bg-green-500 px-8 text-base font-bold text-black hover:bg-green-400">OK</Button>
       </main>
     );
   }
