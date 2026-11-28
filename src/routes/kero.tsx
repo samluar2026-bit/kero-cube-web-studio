@@ -95,6 +95,16 @@ const SUGGESTIONS = [
 
 const CONNECTION_ERROR = "No se pudo contactar con Kero. Revisa tu conexión e inténtalo de nuevo.";
 
+function requestedBuildTimerSeconds(prompt: string): number | null {
+  const match = prompt.match(/(?:temporizador|timer|espera|esperar|en)\\s*(?:de\\s*)?(\\d{1,4})\\s*(segundos?|secs?|s|minutos?|mins?|min)\\b/i)
+    ?? prompt.match(/(\\d{1,4})\\s*(segundos?|secs?|s|minutos?|mins?|min)\\b/i);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const unit = match[2].toLowerCase();
+  const seconds = /^(m|min|mins|minuto|minutos)$/.test(unit) ? amount * 60 : amount;
+  return Math.min(3600, Math.max(1, seconds));
+}
 function newId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -170,7 +180,7 @@ function KeroStudio() {
       if (active) {
         const restoredTurns = (active.turns as Turn[]).map((turn) => {
           if (turn.role !== "kero") return turn;
-          if (["replying", "thinking", "secrets", "building", "finishing"].includes(turn.status)) {
+          if (["replying", "thinking", "waiting", "secrets", "building", "finishing"].includes(turn.status)) {
             return { ...turn, status: "paused" as const };
           }
           return turn;
@@ -229,7 +239,7 @@ function KeroStudio() {
     persistCurrentConversation();
     const restoredTurns = (record.turns as Turn[]).map((turn) => {
       if (turn.role !== "kero") return turn;
-      if (["replying", "thinking", "secrets", "building", "finishing"].includes(turn.status)) {
+      if (["replying", "thinking", "waiting", "secrets", "building", "finishing"].includes(turn.status)) {
         return { ...turn, status: "paused" as const };
       }
       return turn;
@@ -405,6 +415,15 @@ function KeroStudio() {
         if (currentCredits <= 0) setShowQuotaBanner(true);
         patchKero(keroId, { status: "chat", reply: reply.value.reply });
         return;
+      }
+
+      const requestedTimerSeconds = requestedBuildTimerSeconds(prompt);
+      if (requestedTimerSeconds !== null) {
+        patchKero(keroId, { status: "waiting", reply: reply.value.reply, timerDurationSeconds: requestedTimerSeconds });
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        const timerStartedAt = Date.now();
+        patchKero(keroId, { status: "waiting", timerStartedAt });
+        await new Promise((resolve) => setTimeout(resolve, requestedTimerSeconds * 1000));
       }
 
       patchKero(keroId, { status: "thinking", reply: reply.value.reply });
