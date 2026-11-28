@@ -15,6 +15,7 @@ import {
 import { KeroLogo } from "@/components/KeroLogo";
 import { Button } from "@/components/ui/button";
 import { AGE_STORAGE_KEY } from "@/lib/age-gate";
+import { claimBlackFridayBonus } from "@/lib/kero-credits";
 
 export const Route = createFileRoute("/inicio")({
   head: () => ({
@@ -71,6 +72,7 @@ const wontDo = [
 function Home() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<string | null>(null);
+  const [showBlackFriday, setShowBlackFriday] = useState(false);
 
   useEffect(() => {
     const stored = sessionStorage.getItem(AGE_STORAGE_KEY);
@@ -79,11 +81,24 @@ function Home() {
       return;
     }
     setStatus(stored);
+    setShowBlackFriday(claimBlackFridayBonus());
   }, [navigate]);
 
   function changeAge() {
     sessionStorage.removeItem(AGE_STORAGE_KEY);
     navigate({ to: "/" });
+  }
+
+  if (showBlackFriday) {
+    return (
+      <main className="fixed inset-0 z-[100] flex min-h-screen flex-col items-center justify-center bg-black px-6 text-center text-white">
+        <KeroLogo eager className="h-32 w-32 [filter:brightness(0)]" />
+        <p className="mt-3 text-3xl font-bold tracking-tight text-white">Kero</p>
+        <h1 className="mt-10 max-w-md text-2xl font-bold leading-tight sm:text-3xl">¡Kero también se une al Black Friday!</h1>
+        <p className="mt-4 max-w-sm text-base leading-relaxed text-white/80">Te hemos regalado <strong className="text-white">90 créditos</strong> para que sigas creando webs.</p>
+        <Button type="button" onClick={() => setShowBlackFriday(false)} className="mt-9 min-w-36 bg-green-500 px-8 text-base font-bold text-black hover:bg-green-400">OK</Button>
+      </main>
+    );
   }
 
   return (
