@@ -42,9 +42,30 @@ function readFallback(): StoredConversation[] {
   }
 }
 
+function compactFallback(conversation: StoredConversation): StoredConversation {
+  return {
+    ...conversation,
+    project: null,
+    icon: null,
+    turns: conversation.turns.map((turn) => {
+      if (!turn || typeof turn !== "object") return turn;
+      const item = turn as Record<string, unknown>;
+      const compact: Record<string, unknown> = {};
+      for (const key of ["id", "role", "text", "status", "reply", "summary", "error", "plan", "thoughtSeconds", "reviewSummary", "webSources", "searchQueries", "buildStarted", "pausedFrom"]) {
+        if (key in item) compact[key] = item[key];
+      }
+      return compact;
+    }),
+  };
+}
+
 function writeFallback(items: StoredConversation[]): boolean {
   try {
-    localStorage.setItem(FALLBACK_KEY, JSON.stringify(items));
+    const compact = items
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 30)
+      .map(compactFallback);
+    localStorage.setItem(FALLBACK_KEY, JSON.stringify(compact));
     return true;
   } catch {
     return false;
@@ -52,34 +73,37 @@ function writeFallback(items: StoredConversation[]): boolean {
 }
 
 export async function listConversations(): Promise<StoredConversation[]> {
+  const fallback = readFallback();
   const db = await openDatabase();
-  if (!db) return readFallback();
+  if (!db) return fallback.sort((a, b) => b.updatedAt - a.updatedAt);
 
   return new Promise((resolve) => {
     try {
       const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).getAll();
       request.onsuccess = () => {
-        const items = (request.result as StoredConversation[]).sort((a, b) => b.updatedAt - a.updatedAt);
-        resolve(items);
+        const byId = new Map<string, StoredConversation>();
+        for (const item of fallback) byId.set(item.id, item);
+        for (const item of request.result as StoredConversation[]) byId.set(item.id, item);
+        resolve([...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt));
         db.close();
       };
       request.onerror = () => {
-        resolve(readFallback());
+        resolve(fallback.sort((a, b) => b.updatedAt - a.updatedAt));
         db.close();
       };
     } catch {
       db.close();
-      resolve(readFallback());
+      resolve(fallback.sort((a, b) => b.updatedAt - a.updatedAt));
     }
   });
 }
 
 export async function saveConversation(conversation: StoredConversation): Promise<boolean> {
+  const fallbackItems = readFallback().filter((item) => item.id !== conversation.id);
+  const fallbackSaved = writeFallback([compactFallback(conversation), ...fallbackItems]);
+
   const db = await openDatabase();
-  if (!db) {
-    const items = readFallback().filter((item) => item.id !== conversation.id);
-    return writeFallback([conversation, ...items].sort((a, b) => b.updatedAt - a.updatedAt));
-  }
+  if (!db) return fallbackSaved;
 
   return new Promise((resolve) => {
     try {
@@ -91,28 +115,23 @@ export async function saveConversation(conversation: StoredConversation): Promis
       };
       transaction.onerror = () => {
         db.close();
-        const items = readFallback().filter((item) => item.id !== conversation.id);
-        resolve(writeFallback([conversation, ...items]));
+        resolve(fallbackSaved);
       };
       transaction.onabort = () => {
         db.close();
-        const items = readFallback().filter((item) => item.id !== conversation.id);
-        resolve(writeFallback([conversation, ...items]));
+        resolve(fallbackSaved);
       };
     } catch {
       db.close();
-      const items = readFallback().filter((item) => item.id !== conversation.id);
-      resolve(writeFallback([conversation, ...items]));
+      resolve(fallbackSaved);
     }
   });
 }
 
 export async function deleteConversation(id: string): Promise<void> {
+  writeFallback(readFallback().filter((item) => item.id !== id));
   const db = await openDatabase();
-  if (!db) {
-    writeFallback(readFallback().filter((item) => item.id !== id));
-    return;
-  }
+  if (!db) return;
 
   await new Promise<void>((resolve) => {
     try {
@@ -124,17 +143,14 @@ export async function deleteConversation(id: string): Promise<void> {
       };
       transaction.onerror = () => {
         db.close();
-        writeFallback(readFallback().filter((item) => item.id !== id));
         resolve();
       };
       transaction.onabort = () => {
         db.close();
-        writeFallback(readFallback().filter((item) => item.id !== id));
         resolve();
       };
     } catch {
       db.close();
-      writeFallback(readFallback().filter((item) => item.id !== id));
       resolve();
     }
   });
