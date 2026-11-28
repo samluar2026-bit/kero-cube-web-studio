@@ -58,6 +58,7 @@ export const keroReply = createServerFn({ method: "POST" })
       system: `${KERO_IDENTITY}
 
 Tu tarea ahora: responder al último mensaje del usuario ANTES de ponerte a trabajar.
+- Si el historial contiene un error técnico anterior de Kero, usa su texto exacto como contexto para explicarlo. Distingue entre el error detectado y una solución ya aplicada; nunca afirmes que está corregido si no hay confirmación.
 - Modo actual: ${data.mode === "build" ? "Build Mode" : "Chat Mode"}.
 - En Chat Mode NO construyas ni modifiques webs. Si el usuario pide una web o un cambio, responde que active Build Mode desde el icono de herramientas del chat; devuelve intent = "build" para que la aplicación muestre ese aviso de forma determinista.
 - En Build Mode puedes preparar la creación o modificación de webs si hay créditos disponibles.
