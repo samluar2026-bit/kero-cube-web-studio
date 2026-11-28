@@ -48,6 +48,34 @@ export function isIllustrationRequest(prompt: string): boolean {
   return asksForImage && asksToCreate;
 }
 
+
+export function isIllustrationEditRequest(prompt: string): boolean {
+  return /\\b(añade|anade|agrega|ponle|pon|quítale|quitale|quita|cambia|modifica|modifícal[oa]|modifical[oa]|haz que tenga|hazlo|hazla)\\b/i.test(prompt);
+}
+
+export function editKeroIllustration(current: KeroIllustration, prompt: string): KeroIllustration | null {
+  const decoded = decodeURIComponent(current.dataUrl.split(",").slice(1).join(","));
+  let svg = decoded;
+  const wantsBones = /huesos|esqueleto|huesitos/i.test(prompt);
+  const removesBones = /quita|quítale|elimina|saca/i.test(prompt) && wantsBones;
+  if (wantsBones && removesBones) {
+    if (!svg.includes('id="kero-edit-bones"')) return null;
+    svg = svg.replace(/<g id="kero-edit-bones">[\\s\\S]*?<\\/g>/, "");
+  } else if (wantsBones) {
+    if (svg.includes('id="kero-edit-bones"')) return null;
+    svg = svg.replace("</svg>", '<g id="kero-edit-bones" fill="none" stroke="#f8fafc" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M315 245 L315 315 M360 245 L360 315 M405 245 L405 315 M315 280 L405 280"/><circle cx="315" cy="240" r="10" fill="#f8fafc"/><circle cx="405" cy="240" r="10" fill="#f8fafc"/><path d="M305 315 l20 0 M350 315 l20 0 M395 315 l20 0"/></g></svg>');
+  } else if (/sombrero|gorra/i.test(prompt)) {
+    if (svg.includes('id="kero-edit-hat"')) return null;
+    svg = svg.replace("</svg>", '<g id="kero-edit-hat"><path d="M285 95 Q360 20 435 95 L425 112 L295 112 Z" fill="#2563eb" stroke="#1e40af" stroke-width="7"/><path d="M275 112 Q360 92 445 112 Q430 135 290 130 Z" fill="#1d4ed8"/></g></svg>');
+  } else if (/gafas|lentes|anteojos/i.test(prompt)) {
+    if (svg.includes('id="kero-edit-glasses"')) return null;
+    svg = svg.replace("</svg>", '<g id="kero-edit-glasses" fill="none" stroke="#1e293b" stroke-width="8"><circle cx="330" cy="150" r="25"/><circle cx="390" cy="150" r="25"/><path d="M355 150 L365 150"/></g></svg>');
+  } else {
+    return null;
+  }
+  return { title: current.title + " (editado)", dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` };
+}
+
 export function createKeroIllustration(prompt: string): KeroIllustration {
   const subject = subjects.find((item) => item.match.test(prompt));
   const title = subject?.title ?? "Ilustración";
