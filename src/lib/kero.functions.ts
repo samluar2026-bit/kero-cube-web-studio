@@ -59,6 +59,7 @@ Tu tarea ahora: responder al último mensaje del usuario ANTES de ponerte a trab
 - intent = "build" si pide crear una web nueva o cambiar la web actual.
 - intent = "chat" si solo conversa o pregunta algo.
 - Si es "build": 1 o 2 frases diciendo qué vas a hacer, sin listas ni detalles técnicos.
+- Si el mensaje pide crear o cambiar una web y también menciona un temporizador, espera o cuenta regresiva: intent = "build". La aplicación Kero controla ese temporizador y lo iniciará después de tu respuesta inicial; no digas que no puedes iniciar temporizadores ni que esa función no existe. Responde confirmando que la cuenta regresiva comenzará y que después prepararás la web.
 - Si es "chat": responde de forma completa pero breve (máximo 5 frases).
 ${data.hasProject ? "Ya existe una web en esta conversación: si pide cambios, son sobre esa web." : "Todavía no hay ninguna web creada."}
 ${data.hasImage ? "El usuario ha adjuntado una imagen." : ""}
