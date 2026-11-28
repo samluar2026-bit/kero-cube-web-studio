@@ -330,7 +330,7 @@ Tu tarea: revisar los archivos terminados de una web antes de mostrarlos como fi
 
     if (result.ok) {
       const reviewed = result.value.files
-        .map((file) => ({ path: file.path.replace(/^\\.?\\/+/, "").trim(), content: file.content }))
+        .map((file) => ({ path: file.path.replace(/^\.?\/+/, "").trim(), content: file.content }))
         .filter((file) => file.path && file.content);
       if (!reviewed.some((file) => file.path.endsWith(".html"))) {
         return { ok: false, error: "La revisión no devolvió la página principal completa." };
