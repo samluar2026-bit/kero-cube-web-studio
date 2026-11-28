@@ -272,11 +272,18 @@ export function KeroTurnView({
         )}
 
         {status === "paused" && (
-          <p className="rounded-lg border bg-muted px-3 py-2 text-xs text-muted-foreground">
-            {turn.buildStarted
-              ? "La página se cerró mientras Kero trabajaba. La tarea se reanudará al volver a esta conversación."
-              : "Esta tarea se interrumpió antes de empezar a crear los archivos. Puedes reintentarla desde aquí."}
-          </p>
+          <div className="flex flex-col gap-2 rounded-lg border bg-muted px-3 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+            <p>
+              {turn.buildStarted
+                ? "La página se cerró mientras Kero trabajaba. La tarea se reanudará al volver a esta conversación."
+                : "Esta tarea se interrumpió antes de terminar la respuesta inicial. Puedes reintentarla."}
+            </p>
+            {!turn.buildStarted && (
+              <Button size="sm" variant="outline" onClick={onRetry} className="shrink-0">
+                <RotateCcw /> Reintentar
+              </Button>
+            )}
+          </div>
         )}
 
         {turn.illustration && (
