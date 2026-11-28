@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, CircleX, ExternalLink, FileCode2, Globe, RotateCcw, Timer } from "lucide-react";
+import { AlertTriangle, Check, CircleX, ExternalLink, FileCode2, RotateCcw, Timer } from "lucide-react";
 
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
@@ -21,6 +21,7 @@ export type KeroTurn = {
   id: string;
   role: "kero";
   status: "reading" | "replying" | "chat" | "searching" | "webResults" | "thinking" | "waiting" | "secrets" | "building" | "checking" | "finishing" | "done" | "paused" | "error";
+  pausedFrom?: KeroTurn["status"];
   reply?: string;
   plan?: KeroPlan;
   thoughtSeconds?: number;
