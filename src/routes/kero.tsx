@@ -150,6 +150,7 @@ function KeroStudio() {
   const [secrets, setSecretsState] = useState<KeroSecret[]>([]);
   const secretsRef = useRef<KeroSecret[]>([]);
   const pendingRef = useRef<Pending | null>(null);
+  const resumeAttemptedRef = useRef(new Set<string>());
 
   const [credits, setCredits] = useState<number>(20);
   const [mode, setMode] = useState<"build" | "chat">("build");
@@ -252,7 +253,7 @@ function KeroStudio() {
         const restoredTurns = (active.turns as Turn[]).map((turn) => {
           if (turn.role !== "kero") return turn;
           if (["replying", "searching", "thinking", "waiting", "secrets", "building", "finishing"].includes(turn.status)) {
-            return { ...turn, status: "paused" as const };
+            return { ...turn, pausedFrom: turn.status, status: "paused" as const };
           }
           return turn;
         });
@@ -425,7 +426,7 @@ function KeroStudio() {
 
       // Fase de toques finales honesta y animada
       const touches = deriveTouches(finalFiles, result.value.touchNames);
-      patchKero(turnId, { status: "finishing", touches, touchesShown: 1 });
+      patchKero(turnId, { status: "finishing", touches, touchesShown: 1, summary: result.value.summary, reviewSummary });
 
       for (let i = 2; i <= touches.length; i++) {
         await new Promise((r) => setTimeout(r, 600));
@@ -443,6 +444,34 @@ function KeroStudio() {
     }
   }
 
+  useEffect(() => {
+    if (!historyReady || busy) return;
+    const all = turnsRef.current;
+    const index = all.findIndex((turn) => turn.role === "kero" && turn.status === "paused" && turn.plan && turn.buildStarted && !resumeAttemptedRef.current.has(turn.id));
+    if (index < 0) return;
+    const interrupted = all[index];
+    if (interrupted.role !== "kero" || !interrupted.plan) return;
+    resumeAttemptedRef.current.add(interrupted.id);
+    if (interrupted.pausedFrom === "finishing" && interrupted.files?.length) {
+      patchKero(interrupted.id, { status: "done", touchesShown: interrupted.touches?.length ?? interrupted.touchesShown, summary: interrupted.summary || "La web se terminó de crear." });
+      setProject({ plan: interrupted.plan, files: interrupted.files });
+      return;
+    }
+    const userTurn = all.slice(0, index).reverse().find((turn) => turn.role === "user");
+    if (!userTurn || userTurn.role !== "user") return;
+    const history = buildHistory(all.slice(0, index - 1).map((turn) => turn.role === "user" ? { role: "user" as const, text: turn.text } : { role: "kero" as const, text: [turn.reply, turn.summary, turn.error].filter(Boolean).join("\n")));
+    setBusy(true);
+    void runBuild(interrupted.id, userTurn.text, history, interrupted.plan).finally(() => setBusy(false));
+  }, [historyReady, turns, busy]);
+
+  useEffect(() => {
+    if (!historyReady) return;
+    const persistWhenLeaving = () => persistCurrentConversation();
+    const persistWhenHidden = () => { if (document.visibilityState === "hidden") persistCurrentConversation(); };
+    window.addEventListener("pagehide", persistWhenLeaving);
+    document.addEventListener("visibilitychange", persistWhenHidden);
+    return () => { window.removeEventListener("pagehide", persistWhenLeaving); document.removeEventListener("visibilitychange", persistWhenHidden); };
+  }, [historyReady, conversationId]);
   async function runTurn(prompt: string, image?: string, htmlContent?: string, htmlFileName?: string) {
     const userId = newId();
     const keroId = newId();
