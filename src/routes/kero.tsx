@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChefHat, Coins, Download, FileCode2, Globe, History as HistoryIcon, MessageSquare, Monitor, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChefHat, Check, Coins, Download, FileCode2, Globe, History as HistoryIcon, MessageSquare, Monitor, Pencil, Plus, Trash2, Wrench, X } from "lucide-react";
 
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -22,6 +22,7 @@ import { KeroChef } from "@/components/kero/KeroChef";
 import { PreviewPanel } from "@/components/kero/PreviewPanel";
 import { SecretsDialog } from "@/components/kero/SecretsDialog";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAgeGuard } from "@/hooks/use-age-guard";
 import { MAX_ICON_BYTES, MAX_MESSAGE_CHARS, buildHistory, splitDataUrl, type HistoryEntry } from "@/lib/kero-chat";
 import { CREDITS_KEY, DAILY_CREDITS, nextReset, parseCredits, refresh, spend, readBlackFridayBonus, spendBlackFridayBonus } from "@/lib/kero-credits";
@@ -143,6 +144,7 @@ function KeroStudio() {
   const pendingRef = useRef<Pending | null>(null);
 
   const [credits, setCredits] = useState<number>(20);
+  const [mode, setMode] = useState<"build" | "chat">("build");
   const [showQuotaBanner, setShowQuotaBanner] = useState<boolean>(false);
   const [busy, setBusy] = useState(false);
   const [waitingSecrets, setWaitingSecrets] = useState(false);
@@ -459,6 +461,7 @@ function KeroStudio() {
           ...(htmlContent ? { htmlContent } : {}),
           hasProject: Boolean(projectRef.current),
           credits: currentCredits,
+          mode,
           ageGroup: status === "junior" ? "junior" : "adult",
         },
       });
@@ -466,8 +469,16 @@ function KeroStudio() {
         patchKero(keroId, { status: "error", error: reply.error });
         return;
       }
-      if (reply.value.intent === "chat" || currentCredits <= 0) {
-        if (currentCredits <= 0) setShowQuotaBanner(true);
+      if (reply.value.intent === "build" && mode === "chat") {
+        patchKero(keroId, { status: "chat", reply: "Para crear o modificar una web, primero activa Build Mode desde el icono de herramientas que está junto al cuadro de mensaje. En Chat Mode puedo conversar y ayudarte a planificar, pero no iniciaré la construcción." });
+        return;
+      }
+      if (reply.value.intent === "build" && currentCredits <= 0) {
+        setShowQuotaBanner(true);
+        patchKero(keroId, { status: "chat", reply: "Ahora mismo no tienes créditos disponibles para crear o modificar webs. Tus créditos diarios se renuevan a las 8:00 AM. Mientras tanto podemos seguir conversando y preparando la idea." });
+        return;
+      }
+      if (reply.value.intent === "chat") {
         patchKero(keroId, { status: "chat", reply: reply.value.reply });
         return;
       }
@@ -824,6 +835,20 @@ function KeroStudio() {
               />
               <PromptInputFooter>
                 <PromptInputTools>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <PromptInputButton type="button" disabled={busy || waitingSecrets} aria-label="Seleccionar modo de Kero" title={`Modo actual: ${mode === "build" ? "Build Mode" : "Chat Mode"}`}>
+                        <Wrench className="h-4 w-4 text-primary" />
+                      </PromptInputButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" side="top" className="w-52">
+                      <DropdownMenuLabel>Modo de Kero</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup value={mode} onValueChange={(value) => setMode(value as "build" | "chat")}>
+                        <DropdownMenuRadioItem value="build"><span className="font-medium">Build Mode</span></DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="chat"><span className="font-medium">Chat Mode</span></DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                   <PromptInputButton type="button" onClick={() => htmlFileInputRef.current?.click()} disabled={busy || waitingSecrets} aria-label="Adjuntar archivo HTML" title="Adjuntar archivo HTML"><FileCode2 className="h-4 w-4 text-primary" /></PromptInputButton>
                   <AttachButton disabled={busy || waitingSecrets} />
                 </PromptInputTools>
