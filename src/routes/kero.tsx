@@ -252,7 +252,7 @@ function KeroStudio() {
       if (active) {
         const restoredTurns = (active.turns as Turn[]).map((turn) => {
           if (turn.role !== "kero") return turn;
-          if (["replying", "searching", "thinking", "waiting", "secrets", "building", "finishing"].includes(turn.status)) {
+          if (["reading", "replying", "searching", "thinking", "waiting", "secrets", "building", "checking", "finishing"].includes(turn.status)) {
             return { ...turn, pausedFrom: turn.status, status: "paused" as const };
           }
           return turn;
@@ -311,7 +311,7 @@ function KeroStudio() {
     persistCurrentConversation();
     const restoredTurns = (record.turns as Turn[]).map((turn) => {
       if (turn.role !== "kero") return turn;
-      if (["replying", "searching", "thinking", "waiting", "secrets", "building", "finishing"].includes(turn.status)) {
+      if (["reading", "replying", "searching", "thinking", "waiting", "secrets", "building", "checking", "finishing"].includes(turn.status)) {
         return { ...turn, pausedFrom: turn.status, status: "paused" as const };
       }
       return turn;
