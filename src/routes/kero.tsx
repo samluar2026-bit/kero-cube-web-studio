@@ -645,7 +645,7 @@ function KeroStudio() {
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-4">
-        <div className="flex min-w-0 translate-y-3 items-center gap-2">
+        <div className="flex min-w-0 translate-y-5 items-center gap-2">
           <Button asChild variant="ghost" size="icon" aria-label="Volver al inicio">
             <Link to="/inicio">
               <ArrowLeft />
@@ -882,7 +882,7 @@ El icono azul adjunta archivos HTML de hasta 15 MB. Puedes enviar más archivos 
           />
         </section>
       </div>
-      <Link to="/community" aria-label="Abrir comunidad Kero" title="Comunidad Kero" className="fixed bottom-1 right-5 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg ring-1 ring-white/20 transition hover:bg-blue-700">
+      <Link to="/community" aria-label="Abrir comunidad Kero" title="Comunidad Kero" className="fixed top-20 right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg ring-1 ring-white/20 transition hover:bg-blue-700">
         <Globe className="h-5 w-5" />
       </Link>
     </div>
