@@ -51,8 +51,54 @@ function describeFailures(failures: Extract<Attempt<never>, { ok: false }>[]): s
 export type GroundedWebSource = { title: string; uri: string; domain: string };
 export type GroundedWebResult = { answer: string; sources: GroundedWebSource[]; queries: string[] };
 
+/** Free DuckDuckGo Instant Answer fallback. This is not a full SERP API. */
+async function searchDuckDuckGoInstant(prompt: string): Promise<GroundedWebResult | null> {
+  try {
+    const endpoint = "https://api.duckduckgo.com/?q=" + encodeURIComponent(prompt) + "&format=json&no_html=1&skip_disambig=1";
+    const response = await fetch(endpoint, { headers: { Accept: "application/json" } });
+    if (!response.ok) return null;
+    const data = await response.json() as {
+      Heading?: string;
+      AbstractText?: string;
+      AbstractURL?: string;
+      AbstractSource?: string;
+      Results?: Array<{ FirstURL?: string; Text?: string }>;
+      RelatedTopics?: Array<{ FirstURL?: string; Text?: string; Topics?: Array<{ FirstURL?: string; Text?: string }> }>;
+    };
+    const candidates: Array<{ uri?: string; title?: string }> = [];
+    if (data.AbstractURL) candidates.push({ uri: data.AbstractURL, title: data.AbstractSource || data.Heading || "Resumen de DuckDuckGo" });
+    for (const item of data.Results ?? []) candidates.push({ uri: item.FirstURL, title: item.Text });
+    for (const item of data.RelatedTopics ?? []) {
+      if (item.FirstURL) candidates.push({ uri: item.FirstURL, title: item.Text });
+      for (const nested of item.Topics ?? []) candidates.push({ uri: nested.FirstURL, title: nested.Text });
+    }
+    const seen = new Set<string>();
+    const sources = candidates
+      .filter((item): item is { uri: string; title?: string } => Boolean(item.uri && /^https?:\\/\\//i.test(item.uri)))
+      .filter((item) => { if (seen.has(item.uri)) return false; seen.add(item.uri); return true; })
+      .slice(0, 8)
+      .map((item) => {
+        let domain = item.uri;
+        try { domain = new URL(item.uri).hostname.replace(/^www\\./, ""); } catch { /* use URL text as fallback */ }
+        return { title: item.title?.trim() || domain, uri: item.uri, domain };
+      });
+    const answerParts = [data.AbstractText?.trim(), ...((data.RelatedTopics ?? []).map((item) => item.Text?.trim()).filter(Boolean) as string[]).slice(0, 3)];
+    const answer = answerParts.filter(Boolean).join("\\n\\n");
+    if (!answer || sources.length === 0) return null;
+    return { answer, sources, queries: [prompt] };
+  } catch (error) {
+    console.warn("DuckDuckGo Instant Answer unavailable; trying the next search provider", error);
+    return null;
+  }
+}
+
 /** Runs a real Google Search-grounded Gemini request and returns only provider-supplied source URLs. */
 export async function generateGroundedWebAnswer(prompt: string, conversation: string): Promise<GeminiResult<GroundedWebResult>> {
+  // Try DuckDuckGo's free Instant Answer endpoint before spending any Gemini quota.
+  // It provides summaries for supported topics, not a complete list of web search results.
+  const instantAnswer = await searchDuckDuckGoInstant(prompt);
+  if (instantAnswer) return { ok: true, value: instantAnswer };
+
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const googleKey = process.env["UDC_GOOGLE_AI_STUDIO_API_KEY"];
   if (!lovableKey || !googleKey) return { ok: false, error: "La búsqueda web no está disponible: falta la conexión de Google AI en el servidor." };
@@ -94,7 +140,15 @@ export async function generateGroundedWebAnswer(prompt: string, conversation: st
       failures.push({ ok: false, status: 0, provider: "gemini", model: ref.model, reason: "network" });
     }
   }
-  return { ok: false, error: failures.length ? describeFailures(failures) + " Google no devolvió fuentes web verificables, así que Kero no mostrará resultados inventados." : "Google no devolvió fuentes web verificables. Inténtalo de nuevo más tarde." };
+  const searchUrl = "https://duckduckgo.com/?q=" + encodeURIComponent(prompt);
+  return {
+    ok: true,
+    value: {
+      answer: "DuckDuckGo no encontró un resumen instantáneo para esta consulta y el proveedor de búsqueda con IA no está disponible ahora. Para no inventar resultados, puedes abrir la búsqueda completa directamente en DuckDuckGo.",
+      sources: [{ title: "Abrir búsqueda completa en DuckDuckGo", uri: searchUrl, domain: "duckduckgo.com" }],
+      queries: [prompt],
+    },
+  };
 }
 
 export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResult<T>> {
