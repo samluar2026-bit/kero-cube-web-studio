@@ -45,6 +45,7 @@ export const keroReply = createServerFn({ method: "POST" })
         htmlContent: z.string().max(120_300).optional(),
         hasProject: z.boolean(),
         credits: z.number().int().min(0).max(110),
+        mode: z.enum(["build", "chat"]),
         ageGroup: z.enum(["junior", "adult"]),
       })
       .parse(input),
@@ -57,6 +58,9 @@ export const keroReply = createServerFn({ method: "POST" })
       system: `${KERO_IDENTITY}
 
 Tu tarea ahora: responder al último mensaje del usuario ANTES de ponerte a trabajar.
+- Modo actual: ${data.mode === "build" ? "Build Mode" : "Chat Mode"}.
+- En Chat Mode NO construyas ni modifiques webs. Si el usuario pide una web o un cambio, responde que active Build Mode desde el icono de herramientas del chat; devuelve intent = "build" para que la aplicación muestre ese aviso de forma determinista.
+- En Build Mode puedes preparar la creación o modificación de webs si hay créditos disponibles.
 - intent = "build" si pide crear una web nueva o cambiar la web actual.
 - intent = "chat" si solo conversa o pregunta algo.
 - Si es "build": 1 o 2 frases diciendo qué vas a hacer, sin listas ni detalles técnicos.
