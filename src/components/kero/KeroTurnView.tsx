@@ -105,8 +105,16 @@ export function KeroTurnView({
   onSaveSecrets,
   onSkipSecrets,
   onRetry,
+  onPublish,
+  canPublish = false,
+  publishing = false,
+  publishedUrl = null,
 }: {
   turn: KeroTurn;
+  onPublish?: () => void;
+  canPublish?: boolean;
+  publishing?: boolean;
+  publishedUrl?: string | null;
   onSaveSecrets: (secrets: KeroSecret[]) => void;
   onSkipSecrets: () => void;
   onRetry: () => void;
@@ -170,6 +178,13 @@ export function KeroTurnView({
                 Pensó durante {turn.thoughtSeconds} s
               </p>
             )}
+            <div className="flex justify-end">
+              {turn.status === "done" && onPublish && (
+                <Button size="sm" variant="outline" onClick={onPublish} disabled={!canPublish || publishing} className="h-6 border-muted-foreground/20 bg-muted/60 px-2 text-[10px] font-medium text-muted-foreground shadow-none hover:bg-muted">
+                  {publishing ? "Publicando…" : publishedUrl ? "Publicada" : "Publicar"}
+                </Button>
+              )}
+            </div>
             <div className="rounded-lg border bg-card p-4 shadow-card">
               <p className="font-mono text-[11px] uppercase tracking-wider text-primary">Plan</p>
               <h3 className="mt-1 font-display text-lg font-bold">{plan.name}</h3>
