@@ -50,7 +50,7 @@ export function isIllustrationRequest(prompt: string): boolean {
 
 
 export function isIllustrationEditRequest(prompt: string): boolean {
-  return /\\b(añade|anade|agrega|ponle|pon|quítale|quitale|quita|cambia|modifica|modifícal[oa]|modifical[oa]|haz que tenga|hazlo|hazla)\\b/i.test(prompt);
+  return /\b(añade|anade|agrega|ponle|pon|quítale|quitale|quita|cambia|modifica|modifícal[oa]|modifical[oa]|haz que tenga|hazlo|hazla)\b/i.test(prompt);
 }
 
 export function editKeroIllustration(current: KeroIllustration, prompt: string): KeroIllustration | null {
@@ -60,7 +60,7 @@ export function editKeroIllustration(current: KeroIllustration, prompt: string):
   const removesBones = /quita|quítale|elimina|saca/i.test(prompt) && wantsBones;
   if (wantsBones && removesBones) {
     if (!svg.includes('id="kero-edit-bones"')) return null;
-    svg = svg.replace(/<g id="kero-edit-bones">[\\s\\S]*?<\\/g>/, "");
+    svg = svg.replace(/<g id="kero-edit-bones">[\s\S]*?<\/g>/, "");
   } else if (wantsBones) {
     if (svg.includes('id="kero-edit-bones"')) return null;
     svg = svg.replace("</svg>", '<g id="kero-edit-bones" fill="none" stroke="#f8fafc" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"><path d="M315 245 L315 315 M360 245 L360 315 M405 245 L405 315 M315 280 L405 280"/><circle cx="315" cy="240" r="10" fill="#f8fafc"/><circle cx="405" cy="240" r="10" fill="#f8fafc"/><path d="M305 315 l20 0 M350 315 l20 0 M395 315 l20 0"/></g></svg>');
