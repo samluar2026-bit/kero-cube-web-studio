@@ -731,5 +731,5 @@ function AttachmentPreview() {
       </div>
     </PromptInputHeader>
   );
-)
+}.
 
