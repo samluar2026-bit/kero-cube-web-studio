@@ -80,11 +80,11 @@ export async function generateGroundedWebAnswer(prompt: string, conversation: st
       const answer = (candidate?.content?.parts ?? []).filter((part) => !part.thought && typeof part.text === "string").map((part) => part.text).join("").trim();
       const seen = new Set<string>();
       const sources = (candidate?.groundingMetadata?.groundingChunks ?? []).map((chunk) => chunk.web)
-        .filter((web): web is { uri: string; title?: string } => Boolean(web?.uri && /^https?:\\/\\//i.test(web.uri)))
+        .filter((web): web is { uri: string; title?: string } => Boolean(web?.uri && /^https?:\/\//i.test(web.uri)))
         .filter((web) => { if (seen.has(web.uri)) return false; seen.add(web.uri); return true; })
         .map((web) => {
           let domain = web.uri;
-          try { domain = new URL(web.uri).hostname.replace(/^www\\./, ""); } catch { /* keep provider URL as fallback text */ }
+          try { domain = new URL(web.uri).hostname.replace(/^www\./, ""); } catch { /* keep provider URL as fallback text */ }
           return { title: web.title?.trim() || domain, uri: web.uri, domain };
         });
       if (answer && sources.length > 0) return { ok: true, value: { answer, sources: sources.slice(0, 8), queries: (candidate?.groundingMetadata?.webSearchQueries ?? []).filter(Boolean).slice(0, 5) } };
