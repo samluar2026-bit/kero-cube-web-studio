@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Coins, Download, MessageSquare, Monitor, Plus, X } from "lucide-react";
+import { ArrowLeft, Coins, Download, History as HistoryIcon, MessageSquare, Monitor, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -29,6 +29,7 @@ import { keroBuild, keroPlan, keroReply, type KeroPlan } from "@/lib/kero.functi
 import type { KeroFile } from "@/lib/kero-preview";
 import { loadSecrets, mergeSecrets, saveSecrets, secretsToRecord, type KeroSecret } from "@/lib/kero-secrets";
 import { cn } from "@/lib/utils";
+import { deleteConversation, listConversations, saveConversation, type StoredConversation } from "@/lib/kero-history";
 
 function refreshCredits(): number {
   if (typeof window === "undefined") return DAILY_CREDITS;
@@ -104,6 +105,10 @@ function KeroStudio() {
   const buildFn = useServerFn(keroBuild);
 
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [conversationId, setConversationId] = useState(() => newId());
+  const [conversations, setConversations] = useState<StoredConversation[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [historyReady, setHistoryReady] = useState(false);
   const turnsRef = useRef<Turn[]>([]);
   const [project, setProjectState] = useState<Project | null>(null);
   const projectRef = useRef<Project | null>(null);
@@ -152,6 +157,130 @@ function KeroStudio() {
     secretsRef.current = next;
     setSecretsState(next);
     saveSecrets(next);
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    void listConversations().then((items) => {
+      if (cancelled) return;
+      setConversations(items);
+      const active = items[0];
+      if (active) {
+        const restoredTurns = (active.turns as Turn[]).map((turn) => {
+          if (turn.role !== "kero") return turn;
+          if (["replying", "thinking", "secrets", "building", "finishing"].includes(turn.status)) {
+            return { ...turn, status: "paused" as const };
+          }
+          return turn;
+        });
+        turnsRef.current = restoredTurns;
+        setTurns(restoredTurns);
+        const restoredProject = active.project as Project | null;
+        projectRef.current = restoredProject;
+        setProjectState(restoredProject);
+        iconRef.current = active.icon;
+        setIconState(active.icon);
+        setConversationId(active.id);
+      }
+      setHistoryReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!historyReady) return;
+    if (turns.length === 0 && !project) return;
+
+    const firstUser = turns.find((turn) => turn.role === "user");
+    const record: StoredConversation = {
+      id: conversationId,
+      title: firstUser?.role === "user" ? firstUser.text.trim().slice(0, 48) || "Nueva conversación" : "Nueva conversación",
+      updatedAt: Date.now(),
+      turns,
+      project,
+      icon,
+    };
+    void saveConversation(record).then((saved) => {
+      if (!saved) return;
+      setConversations((items) => [record, ...items.filter((item) => item.id !== record.id)].sort((a, b) => b.updatedAt - a.updatedAt));
+    });
+  }, [conversationId, turns, project, icon, historyReady]);
+
+  function persistCurrentConversation() {
+    if (turnsRef.current.length === 0 && !projectRef.current) return;
+    const firstUser = turnsRef.current.find((turn) => turn.role === "user");
+    const record: StoredConversation = {
+      id: conversationId,
+      title: firstUser?.role === "user" ? firstUser.text.trim().slice(0, 48) || "Nueva conversación" : "Nueva conversación",
+      updatedAt: Date.now(),
+      turns: turnsRef.current,
+      project: projectRef.current,
+      icon: iconRef.current,
+    };
+    void saveConversation(record);
+  }
+
+  function openConversation(record: StoredConversation) {
+    if (busy) return;
+    persistCurrentConversation();
+    const restoredTurns = (record.turns as Turn[]).map((turn) => {
+      if (turn.role !== "kero") return turn;
+      if (["replying", "thinking", "secrets", "building", "finishing"].includes(turn.status)) {
+        return { ...turn, status: "paused" as const };
+      }
+      return turn;
+    });
+    turnsRef.current = restoredTurns;
+    setTurns(restoredTurns);
+    const restoredProject = record.project as Project | null;
+    projectRef.current = restoredProject;
+    setProjectState(restoredProject);
+    iconRef.current = record.icon;
+    setIconState(record.icon);
+    setConversationId(record.id);
+    setShowHistory(false);
+    setWaitingSecrets(false);
+    pendingRef.current = null;
+  }
+
+  function startNewConversation() {
+    if (busy) return;
+    persistCurrentConversation();
+    pendingRef.current = null;
+    setWaitingSecrets(false);
+    turnsRef.current = [];
+    setTurns([]);
+    projectRef.current = null;
+    setProjectState(null);
+    iconRef.current = null;
+    setIconState(null);
+    setConversationId(newId());
+    setShowHistory(false);
+  }
+
+  function renameConversation(record: StoredConversation) {
+    const nextTitle = window.prompt("Nuevo nombre de la conversación", record.title);
+    if (!nextTitle?.trim()) return;
+    const updated = { ...record, title: nextTitle.trim().slice(0, 60), updatedAt: Date.now() };
+    void saveConversation(updated);
+    setConversations((items) => [updated, ...items.filter((item) => item.id !== updated.id)].sort((a, b) => b.updatedAt - a.updatedAt));
+  }
+
+  function removeConversation(record: StoredConversation) {
+    if (!window.confirm(`¿Eliminar la conversación "${record.title}"?`)) return;
+    void deleteConversation(record.id);
+    setConversations((items) => items.filter((item) => item.id !== record.id));
+    if (record.id === conversationId) {
+      turnsRef.current = [];
+      setTurns([]);
+      projectRef.current = null;
+      setProjectState(null);
+      iconRef.current = null;
+      setIconState(null);
+      setConversationId(newId());
+    }
   }
 
   function historyBefore(turnId: string): HistoryEntry[] {
@@ -329,12 +458,7 @@ function KeroStudio() {
   }
 
   function resetChat() {
-    if (busy) return;
-    pendingRef.current = null;
-    setWaitingSecrets(false);
-    setTurnsSynced(() => []);
-    setProject(null);
-    setIcon(null);
+    startNewConversation();
   }
 
   function downloadProjectZip() {
@@ -391,8 +515,11 @@ function KeroStudio() {
             onAdd={(s) => setSecrets(mergeSecrets(secretsRef.current, [s]))}
             onRemove={(name) => setSecrets(secretsRef.current.filter((s) => s.name !== name))}
           />
-          <Button variant="outline" size="sm" onClick={resetChat} disabled={busy || turns.length === 0}>
-            <Plus /> <span className="hidden sm:inline">Nueva web</span>
+          <Button variant="outline" size="sm" onClick={() => setShowHistory((open) => !open)} disabled={busy} aria-label="Ver historial">
+            <HistoryIcon className="h-4 w-4" /> <span className="hidden sm:inline">Historial</span>
+          </Button>
+          <Button variant="outline" size="sm" onClick={resetChat} disabled={busy}>
+            <Plus /> <span className="hidden sm:inline">Nueva conversación</span>
           </Button>
         </div>
       </header>
@@ -437,6 +564,36 @@ function KeroStudio() {
             mobileView === "chat" ? "flex" : "hidden",
           )}
         >
+          {showHistory && (
+            <div className="max-h-56 shrink-0 overflow-y-auto border-b bg-muted/20 p-3">
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Conversaciones guardadas</p>
+                <button type="button" onClick={() => setShowHistory(false)} className="rounded p-1 text-muted-foreground hover:bg-muted" aria-label="Cerrar historial">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {conversations.length === 0 ? (
+                <p className="py-4 text-center text-xs text-muted-foreground">Todavía no hay conversaciones guardadas.</p>
+              ) : (
+                <div className="space-y-1">
+                  {conversations.map((record) => (
+                    <div key={record.id} className={cn("flex items-center gap-1 rounded-lg border px-2 py-1.5", record.id === conversationId ? "border-primary bg-primary/5" : "border-transparent bg-card")}>
+                      <button type="button" onClick={() => openConversation(record)} className="min-w-0 flex-1 text-left">
+                        <span className="block truncate text-sm font-medium">{record.title}</span>
+                        <span className="block text-[11px] text-muted-foreground">{new Date(record.updatedAt).toLocaleString()}</span>
+                      </button>
+                      <button type="button" onClick={() => renameConversation(record)} className="rounded p-1.5 text-muted-foreground hover:bg-muted" aria-label="Cambiar nombre">
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button type="button" onClick={() => removeConversation(record)} className="rounded p-1.5 text-muted-foreground hover:bg-muted" aria-label="Eliminar conversación">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <Conversation className="min-h-0">
             <ConversationContent className="gap-6 px-4 py-6">
               {turns.length === 0 ? (
