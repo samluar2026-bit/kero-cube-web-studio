@@ -24,7 +24,7 @@ import { SecretsDialog } from "@/components/kero/SecretsDialog";
 import { Button } from "@/components/ui/button";
 import { useAgeGuard } from "@/hooks/use-age-guard";
 import { MAX_ICON_BYTES, MAX_MESSAGE_CHARS, buildHistory, splitDataUrl, type HistoryEntry } from "@/lib/kero-chat";
-import { CREDITS_KEY, DAILY_CREDITS, nextReset, parseCredits, refresh, spend } from "@/lib/kero-credits";
+import { CREDITS_KEY, DAILY_CREDITS, nextReset, parseCredits, refresh, spend, readBlackFridayBonus, spendBlackFridayBonus } from "@/lib/kero-credits";
 import { deriveTouches } from "@/lib/kero-touches";
 import { keroBuild, keroPlan, keroReply, keroReview, type KeroPlan } from "@/lib/kero.functions";
 import type { KeroFile } from "@/lib/kero-preview";
@@ -38,7 +38,7 @@ function refreshCredits(): number {
   const saved = parseCredits(localStorage.getItem(CREDITS_KEY));
   const current = refresh(saved, new Date());
   localStorage.setItem(CREDITS_KEY, JSON.stringify(current));
-  return current.remaining;
+  return current.remaining + readBlackFridayBonus();
 }
 
 function loadCredits(): number {
@@ -50,12 +50,13 @@ function spendCredit(): number {
 
   const saved = parseCredits(localStorage.getItem(CREDITS_KEY));
   const current = refresh(saved, new Date());
+  if (spendBlackFridayBonus()) return current.remaining + readBlackFridayBonus();
   const updated = spend(current);
 
-  if (!updated) return 0;
+  if (!updated) return readBlackFridayBonus();
 
   localStorage.setItem(CREDITS_KEY, JSON.stringify(updated));
-  return updated.remaining;
+  return updated.remaining + readBlackFridayBonus();
 }
 
 function nextResetText(): string {
@@ -620,7 +621,7 @@ function KeroStudio() {
           <div className="flex items-center gap-1 rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium">
             <Coins className="h-3.5 w-3.5 text-primary" />
             <span>{credits}</span>
-            <span className="text-muted-foreground">/20</span>
+            <span className="text-muted-foreground">/110</span>
           </div>
 
           {project && (
@@ -646,7 +647,7 @@ function KeroStudio() {
       {showQuotaBanner && (
         <div className="flex shrink-0 items-center justify-between gap-3 border-b bg-amber-500/10 px-4 py-2 text-xs text-amber-900 dark:text-amber-200">
           <span>
-            Tus 20 créditos diarios están agotados. Se renovarán a las 8:00 AM ({nextResetText()}). Mientras tanto, puedes seguir charlando sobre tus ideas con Kero.
+            No te quedan créditos para crear webs. Tus 20 créditos diarios se renovarán a las 8:00 AM ({nextResetText()}). Mientras tanto, puedes seguir charlando sobre tus ideas con Kero.
           </span>
           <button
             type="button"
