@@ -332,7 +332,7 @@ function KeroStudio() {
       let finalFiles = result.value.files;
       let reviewSummary = "Revisión terminada.";
       try {
-        const reviewed = await reviewFn({ data: { files: result.value.files.slice(0, 12) } });
+        const reviewed = await reviewFn({ data: { files: result.value.files } });
         if (reviewed.ok) {
           finalFiles = reviewed.value.files;
           reviewSummary = reviewed.value.repaired
@@ -352,7 +352,7 @@ function KeroStudio() {
       if (remaining === 0) setShowQuotaBanner(true);
 
       // Fase de toques finales honesta y animada
-      const touches = deriveTouches(result.value.files, result.value.touchNames);
+      const touches = deriveTouches(finalFiles, result.value.touchNames);
       patchKero(turnId, { status: "finishing", touches, touchesShown: 1 });
 
       for (let i = 2; i <= touches.length; i++) {
