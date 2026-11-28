@@ -258,3 +258,36 @@
     animation: kero-rise 0.3s ease-out both;
   }
 }
+
+
+/* Blue light sweep across Kero's live response while it is being generated. */
+.kero-response-shimmer {
+  --kero-shimmer-base: var(--foreground);
+  background-image: linear-gradient(
+    105deg,
+    var(--kero-shimmer-base) 0%,
+    var(--kero-shimmer-base) 38%,
+    oklch(0.78 0.13 250) 47%,
+    oklch(0.98 0.025 245) 50%,
+    oklch(0.78 0.13 250) 53%,
+    var(--kero-shimmer-base) 62%,
+    var(--kero-shimmer-base) 100%
+  );
+  background-size: 240% 100%;
+  background-position: 100% 0;
+  color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: kero-response-light-sweep 2.8s linear infinite;
+}
+@keyframes kero-response-light-sweep {
+  to { background-position: -140% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kero-response-shimmer {
+    animation: none;
+    color: var(--foreground);
+    background: none;
+    -webkit-text-fill-color: currentColor;
+  }
+}
