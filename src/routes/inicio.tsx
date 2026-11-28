@@ -10,6 +10,12 @@ import {
   Users,
   Workflow,
   X,
+  Virus,
+  Upload,
+  ShieldCheck,
+  FileSearch,
+  LoaderCircle,
+  Copy,
 } from "lucide-react";
 
 import { KeroLogo } from "@/components/KeroLogo";
@@ -73,6 +79,10 @@ function Home() {
   const navigate = useNavigate();
   const [status, setStatus] = useState<string | null>(null);
   const [showBlackFriday, setShowBlackFriday] = useState(false);
+  const [showApkChecker, setShowApkChecker] = useState(false);
+  const [apkBusy, setApkBusy] = useState(false);
+  const [apkReport, setApkReport] = useState<{ name: string; size: number; hash: string; zipValid: boolean } | null>(null);
+  const [apkError, setApkError] = useState<string | null>(null);
 
   useEffect(() => {
     const stored = sessionStorage.getItem(AGE_STORAGE_KEY);
@@ -83,6 +93,34 @@ function Home() {
     setStatus(stored);
     setShowBlackFriday(claimBlackFridayBonus());
   }, [navigate]);
+
+  async function analyzeApk(file?: File) {
+    if (!file) return;
+    setApkError(null);
+    setApkReport(null);
+    if (!file.name.toLowerCase().endsWith(".apk")) {
+      setApkError("Selecciona un archivo con extensión .apk.");
+      return;
+    }
+    if (file.size > 200 * 1024 * 1024) {
+      setApkError("El archivo supera el límite de 200 MB.");
+      return;
+    }
+    setApkBusy(true);
+    try {
+      const bytes = await file.arrayBuffer();
+      const view = new DataView(bytes);
+      const zipValid = bytes.byteLength >= 4 && view.getUint8(0) === 0x50 && view.getUint8(1) === 0x4b;
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const hash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+      setApkReport({ name: file.name, size: file.size, hash, zipValid });
+    } catch (error) {
+      console.error("APK hash analysis failed", error);
+      setApkError("No se pudo leer o calcular el hash de este archivo en el navegador.");
+    } finally {
+      setApkBusy(false);
+    }
+  }
 
   function changeAge() {
     sessionStorage.removeItem(AGE_STORAGE_KEY);
