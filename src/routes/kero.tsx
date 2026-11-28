@@ -528,7 +528,7 @@ function KeroStudio() {
         all.slice(0, index - 1).map((t) =>
           t.role === "user"
             ? { role: "user" as const, text: t.text }
-            : { role: "kero" as const, text: [t.reply, t.summary].filter(Boolean).join("\\n") },
+            : { role: "kero" as const, text: [t.reply, t.summary].filter(Boolean).join("\n") },
         ),
       );
       patchKero(keroId, { status: "building", error: undefined, touches: undefined, touchesShown: undefined });
@@ -558,7 +558,7 @@ function KeroStudio() {
         const raw = await htmlFile.text();
         const limit = 120_000;
         htmlContent = raw.length > limit
-          ? `${raw.slice(0, limit)}\\n\\n[Archivo recortado para el análisis: se enviaron los primeros ${limit.toLocaleString()} caracteres de ${raw.length.toLocaleString()}.]`
+          ? `${raw.slice(0, limit)}\n\n[Archivo recortado para el análisis: se enviaron los primeros ${limit.toLocaleString()} caracteres de ${raw.length.toLocaleString()}.]`
           : raw;
       } catch {
         setComposerError("No se pudo leer el archivo HTML. Inténtalo de nuevo.");
@@ -768,7 +768,7 @@ function KeroStudio() {
           </Conversation>
 
           <div className="shrink-0 border-t bg-background p-3">
-            <input ref={htmlFileInputRef} type="file" accept=".html,.htm,text/html" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; const isHtml = /\\.html?$/i.test(file.name) || file.type === "text/html"; if (!isHtml) { setComposerError("Solo se aceptan archivos HTML (.html o .htm)."); return; } if (file.size > 15 * 1024 * 1024) { setComposerError("El archivo supera el máximo de 15 MB. Elige uno más pequeño."); return; } setComposerError(null); setHtmlFile(file); }} />
+            <input ref={htmlFileInputRef} type="file" accept=".html,.htm,text/html" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; const isHtml = /\.html?$/i.test(file.name) || file.type === "text/html"; if (!isHtml) { setComposerError("Solo se aceptan archivos HTML (.html o .htm)."); return; } if (file.size > 15 * 1024 * 1024) { setComposerError("El archivo supera el máximo de 15 MB. Elige uno más pequeño."); return; } setComposerError(null); setHtmlFile(file); }} />
             {htmlFile && <div className="mb-2 flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-xs"><FileCode2 className="h-5 w-5 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{htmlFile.name}</span><span className="text-muted-foreground">{(htmlFile.size / (1024 * 1024)).toFixed(2)} MB</span><button type="button" onClick={() => setHtmlFile(null)} className="rounded p-1 hover:bg-muted" aria-label="Quitar archivo HTML"><X className="h-4 w-4" /></button></div>}
             <PromptInput
               onSubmit={handleSubmit}
