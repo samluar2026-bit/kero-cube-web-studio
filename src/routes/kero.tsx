@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Coins, Download, History as HistoryIcon, MessageSquare, Monitor, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChefHat, Coins, Download, History as HistoryIcon, MessageSquare, Monitor, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -18,6 +18,7 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { KeroLogo } from "@/components/KeroLogo";
 import { KeroTurnView, type KeroTurn } from "@/components/kero/KeroTurnView";
+import { KeroChef } from "@/components/kero/KeroChef";
 import { PreviewPanel } from "@/components/kero/PreviewPanel";
 import { SecretsDialog } from "@/components/kero/SecretsDialog";
 import { Button } from "@/components/ui/button";
@@ -137,6 +138,7 @@ function KeroStudio() {
   const [waitingSecrets, setWaitingSecrets] = useState(false);
   const [composerError, setComposerError] = useState<string | null>(null);
   const [mobileView, setMobileView] = useState<"chat" | "preview">("chat");
+  const [showChef, setShowChef] = useState(false);
 
   useEffect(() => {
     const stored = loadSecrets();
@@ -574,6 +576,8 @@ function KeroStudio() {
     return <div className="min-h-screen bg-background" />;
   }
 
+  if (showChef) return <KeroChef onBack={() => setShowChef(false)} />;
+
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
       <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-4">
@@ -590,6 +594,9 @@ function KeroStudio() {
           </span>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setShowChef(true)} aria-label="Abrir Kero Chef" className="border border-muted-foreground/10 bg-muted text-muted-foreground hover:bg-muted/80">
+            <ChefHat className="h-4 w-4" /> Chef
+          </Button>
           <div className="flex items-center gap-1 rounded-full border bg-muted/40 px-2.5 py-1 text-xs font-medium">
             <Coins className="h-3.5 w-3.5 text-primary" />
             <span>{credits}</span>
