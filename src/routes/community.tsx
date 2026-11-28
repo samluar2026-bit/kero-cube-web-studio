@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ExternalLink, Globe, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, Globe, RefreshCw, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { currentCommunityOwnerId, listCommunitySites, publicSiteUrl, unpublishCommunitySite, type PublishedSite } from "@/lib/kero-community";
 
@@ -15,6 +15,7 @@ function CommunityPage() {
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState<string|null>(null);
   const [removing,setRemoving]=useState<string|null>(null);
+  const [previewSite,setPreviewSite]=useState<PublishedSite|null>(null);
 
   async function load() {
     setLoading(true); setError(null);
@@ -52,12 +53,19 @@ function CommunityPage() {
             <h2 className="mt-4 truncate font-semibold">{site.title}</h2>
             <p className="mt-1 min-h-10 line-clamp-2 text-sm text-muted-foreground">{site.description||"Web publicada con Kero."}</p>
             <div className="mt-4 flex gap-2">
-              <Button asChild className="flex-1"><a href={publicSiteUrl(site)} target="_blank" rel="noopener noreferrer">Probar web <ExternalLink className="ml-2 h-4 w-4"/></a></Button>
+              <Button className="flex-1" onClick={()=>setPreviewSite(site)}>Probar web <ExternalLink className="ml-2 h-4 w-4"/></Button>
               {ownerId===site.owner_id&&<Button variant="outline" size="icon" aria-label="Retirar publicación" title="Retirar publicación" disabled={removing===site.id} onClick={()=>void remove(site)}><Trash2 className="h-4 w-4"/></Button>}
             </div>
           </article>)}
         </div>}
       </section>
+      {previewSite&&<div className="fixed inset-0 z-50 flex flex-col bg-background/95 p-2 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-label={`Vista previa de ${previewSite.title}`}>
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 border-b pb-3">
+          <div className="min-w-0"><h2 className="truncate font-semibold">{previewSite.title}</h2><p className="text-xs text-muted-foreground">Vista aislada y protegida</p></div>
+          <Button variant="outline" size="sm" onClick={()=>setPreviewSite(null)}><X className="mr-1 h-4 w-4"/>Cerrar</Button>
+        </div>
+        <iframe className="mx-auto mt-3 h-full w-full max-w-6xl flex-1 rounded-xl border bg-white" title={`Web publicada: ${previewSite.title}`} src={publicSiteUrl(previewSite)} sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer" />
+      </div>}
     </main>
   );
 }
