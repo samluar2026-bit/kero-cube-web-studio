@@ -47,6 +47,56 @@ function describeFailures(failures: Extract<Attempt<never>, { ok: false }>[]): s
   return details.length ? "Kero no pudo completar la petición. Diagnóstico: " + details.join(" | ") + "." : "Kero no pudo completar la petición: no se recibió información de error del proveedor.";
 }
 
+
+export type GroundedWebSource = { title: string; uri: string; domain: string };
+export type GroundedWebResult = { answer: string; sources: GroundedWebSource[]; queries: string[] };
+
+/** Runs a real Google Search-grounded Gemini request and returns only provider-supplied source URLs. */
+export async function generateGroundedWebAnswer(prompt: string, conversation: string): Promise<GeminiResult<GroundedWebResult>> {
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const googleKey = process.env["UDC_GOOGLE_AI_STUDIO_API_KEY"];
+  if (!lovableKey || !googleKey) return { ok: false, error: "La búsqueda web no está disponible: falta la conexión de Google AI en el servidor." };
+  const failures: Extract<Attempt<never>, { ok: false }>[] = [];
+  for (const ref of modelChain("smart").filter((item) => item.provider === "gemini")) {
+    const headers = { "Content-Type": "application/json", Authorization: "Bearer " + lovableKey, "X-Connection-Api-Key": googleKey };
+    try {
+      const response = await fetch(GEMINI_URL + "/v1beta/models/" + ref.model + ":generateContent", {
+        method: "POST", headers,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: "Eres Kero, un asistente que investiga en la web. Usa Google Search para buscar información actual y responder en español. Prioriza fuentes oficiales, fiables y recientes. Lee y compara varias fuentes cuando sea útil. Escribe una respuesta completa y clara, con el nivel de detalle que pida la pregunta; para noticias, indica fechas y separa hechos confirmados de información todavía incierta. No inventes datos ni enlaces. No devuelvas JSON ni bloques de código. Las fuentes verificadas se mostrarán por separado en la interfaz." }] },
+          contents: [{ role: "user", parts: [{ text: "Contexto de la conversación:\n" + conversation + "\n\nPetición de búsqueda:\n" + prompt }] }],
+          tools: [{ google_search: {} }],
+          generationConfig: { maxOutputTokens: 4096, thinkingConfig: ref.model.startsWith("gemini-2.5") ? { thinkingBudget: 4096 } : { thinkingLevel: "medium" } }
+        })
+      });
+      if (!response.ok) {
+        console.error("Gemini web search " + ref.model + " [" + response.status + "]: " + (await response.text()).slice(0, 500));
+        failures.push({ ok: false, status: response.status, provider: "gemini", model: ref.model });
+        if (!shouldTryNextModel(response.status)) break;
+        continue;
+      }
+      const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> }; groundingMetadata?: { groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>; webSearchQueries?: string[] } }> };
+      const candidate = payload.candidates?.[0];
+      const answer = (candidate?.content?.parts ?? []).filter((part) => !part.thought && typeof part.text === "string").map((part) => part.text).join("").trim();
+      const seen = new Set<string>();
+      const sources = (candidate?.groundingMetadata?.groundingChunks ?? []).map((chunk) => chunk.web)
+        .filter((web): web is { uri: string; title?: string } => Boolean(web?.uri && /^https?:\\/\\//i.test(web.uri)))
+        .filter((web) => { if (seen.has(web.uri)) return false; seen.add(web.uri); return true; })
+        .map((web) => {
+          let domain = web.uri;
+          try { domain = new URL(web.uri).hostname.replace(/^www\\./, ""); } catch { /* keep provider URL as fallback text */ }
+          return { title: web.title?.trim() || domain, uri: web.uri, domain };
+        });
+      if (answer && sources.length > 0) return { ok: true, value: { answer, sources: sources.slice(0, 8), queries: (candidate?.groundingMetadata?.webSearchQueries ?? []).filter(Boolean).slice(0, 5) } };
+      failures.push({ ok: false, status: 502, provider: "gemini", model: ref.model, reason: "invalid_response" });
+    } catch (error) {
+      console.error("Gemini web search " + ref.model + " failed", error);
+      failures.push({ ok: false, status: 0, provider: "gemini", model: ref.model, reason: "network" });
+    }
+  }
+  return { ok: false, error: failures.length ? describeFailures(failures) + " Google no devolvió fuentes web verificables, así que Kero no mostrará resultados inventados." : "Google no devolvió fuentes web verificables. Inténtalo de nuevo más tarde." };
+}
+
 export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResult<T>> {
   const lovableKey = process.env["LOVABLE_API_KEY"];
   if (!lovableKey) return { ok: false, error: "Falta la credencial del gateway de Lovable en la configuración del servidor (LOVABLE_API_KEY)." };
