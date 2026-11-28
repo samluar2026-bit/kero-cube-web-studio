@@ -157,7 +157,36 @@ function KeroStudio() {
   const [publishing, setPublishing] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
+  const [communityPosition, setCommunityPosition] = useState({ top: 72, right: 16 });
+  const communityDrag = useRef<{ pointerId: number; startX: number; startY: number; startTop: number; startRight: number; moved: boolean } | null>(null);
+  const suppressCommunityClick = useRef(false);
   const htmlFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  function startCommunityDrag(event: React.PointerEvent<HTMLAnchorElement>) {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    communityDrag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startTop: communityPosition.top, startRight: communityPosition.right, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveCommunityButton(event: React.PointerEvent<HTMLAnchorElement>) {
+    const drag = communityDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) drag.moved = true;
+    if (!drag.moved) return;
+    setCommunityPosition({
+      top: Math.min(Math.max(8, window.innerHeight - 56), Math.max(8, drag.startTop + dy)),
+      right: Math.min(Math.max(8, window.innerWidth - 56), Math.max(8, drag.startRight - dx)),
+    });
+  }
+
+  function endCommunityDrag(event: React.PointerEvent<HTMLAnchorElement>) {
+    const drag = communityDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    suppressCommunityClick.current = drag.moved;
+    communityDrag.current = null;
+  }
 
   useEffect(() => {
     const stored = loadSecrets();
@@ -886,7 +915,23 @@ El icono azul adjunta archivos HTML de hasta 15 MB. Puedes enviar más archivos 
           />
         </section>
       </div>
-      <Link to="/community" aria-label="Abrir comunidad Kero" title="Comunidad Kero" className="fixed top-[4.5rem] right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg ring-1 ring-white/20 transition hover:bg-blue-700">
+      <Link
+        to="/community"
+        aria-label="Mover o abrir webs publicados"
+        title="Arrastra para mover · Toca para abrir webs publicados"
+        onPointerDown={startCommunityDrag}
+        onPointerMove={moveCommunityButton}
+        onPointerUp={endCommunityDrag}
+        onPointerCancel={endCommunityDrag}
+        onClick={(event) => {
+          if (suppressCommunityClick.current) {
+            event.preventDefault();
+            suppressCommunityClick.current = false;
+          }
+        }}
+        style={{ top: communityPosition.top, right: communityPosition.right, touchAction: "none" }}
+        className="fixed z-30 flex h-12 w-12 cursor-grab items-center justify-center rounded-full bg-blue-600 text-white shadow-lg ring-1 ring-white/20 transition hover:bg-blue-700 active:cursor-grabbing"
+      >
         <Globe className="h-5 w-5" />
       </Link>
     </div>
