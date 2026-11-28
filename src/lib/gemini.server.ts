@@ -92,6 +92,14 @@ async function searchDuckDuckGoInstant(prompt: string): Promise<GroundedWebResul
   }
 }
 
+function duckDuckGoSearchLink(prompt: string, message: string): GroundedWebResult {
+  return {
+    answer: message,
+    sources: [{ title: "Abrir búsqueda completa en DuckDuckGo", uri: "https://duckduckgo.com/?q=" + encodeURIComponent(prompt), domain: "duckduckgo.com" }],
+    queries: [prompt],
+  };
+}
+
 /** Runs a real Google Search-grounded Gemini request and returns only provider-supplied source URLs. */
 export async function generateGroundedWebAnswer(prompt: string, conversation: string): Promise<GeminiResult<GroundedWebResult>> {
   // Try DuckDuckGo's free Instant Answer endpoint before spending any Gemini quota.
@@ -101,7 +109,7 @@ export async function generateGroundedWebAnswer(prompt: string, conversation: st
 
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const googleKey = process.env["UDC_GOOGLE_AI_STUDIO_API_KEY"];
-  if (!lovableKey || !googleKey) return { ok: false, error: "La búsqueda web no está disponible: falta la conexión de Google AI en el servidor." };
+  if (!lovableKey || !googleKey) return { ok: true, value: duckDuckGoSearchLink(prompt, "DuckDuckGo no encontró un resumen instantáneo para esta consulta y la conexión de búsqueda con IA no está configurada. Puedes abrir la búsqueda completa directamente en DuckDuckGo.") };
   const failures: Extract<Attempt<never>, { ok: false }>[] = [];
   for (const ref of modelChain("smart").filter((item) => item.provider === "gemini")) {
     const headers = { "Content-Type": "application/json", Authorization: "Bearer " + lovableKey, "X-Connection-Api-Key": googleKey };
@@ -140,15 +148,7 @@ export async function generateGroundedWebAnswer(prompt: string, conversation: st
       failures.push({ ok: false, status: 0, provider: "gemini", model: ref.model, reason: "network" });
     }
   }
-  const searchUrl = "https://duckduckgo.com/?q=" + encodeURIComponent(prompt);
-  return {
-    ok: true,
-    value: {
-      answer: "DuckDuckGo no encontró un resumen instantáneo para esta consulta y el proveedor de búsqueda con IA no está disponible ahora. Para no inventar resultados, puedes abrir la búsqueda completa directamente en DuckDuckGo.",
-      sources: [{ title: "Abrir búsqueda completa en DuckDuckGo", uri: searchUrl, domain: "duckduckgo.com" }],
-      queries: [prompt],
-    },
-  };
+  return { ok: true, value: duckDuckGoSearchLink(prompt, "DuckDuckGo no encontró un resumen instantáneo para esta consulta y el proveedor de búsqueda con IA no está disponible ahora. Para no inventar resultados, puedes abrir la búsqueda completa directamente en DuckDuckGo.") };
 }
 
 export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResult<T>> {
