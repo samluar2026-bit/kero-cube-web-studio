@@ -288,7 +288,7 @@ export type KeroReview = {
 
 export const keroReview = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
-    z.object({ files: z.array(fileSchema).min(1).max(12) }).parse(input),
+    z.object({ files: z.array(fileSchema).min(1).max(30) }).parse(input),
   )
   .handler(async ({ data }): Promise<GeminiResult<KeroReview>> => {
     const result = await generateJson<KeroReview>({
