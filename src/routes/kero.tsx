@@ -7,6 +7,7 @@ import { Conversation, ConversationContent, ConversationScrollButton } from "@/c
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import {
   PromptInput,
+  PromptInputProvider,
   PromptInputButton,
   PromptInputFooter,
   PromptInputHeader,
@@ -813,50 +814,53 @@ function KeroStudio() {
           <div className="shrink-0 border-t bg-background p-3">
             <input ref={htmlFileInputRef} type="file" accept=".html,.htm,text/html" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; const isHtml = /\.html?$/i.test(file.name) || file.type === "text/html"; if (!isHtml) { setComposerError("Solo se aceptan archivos HTML (.html o .htm)."); return; } if (file.size > 15 * 1024 * 1024) { setComposerError("El archivo supera el máximo de 15 MB. Elige uno más pequeño."); return; } setComposerError(null); setHtmlFile(file); }} />
             {htmlFile && <div className="mb-2 flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-xs"><FileCode2 className="h-5 w-5 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{htmlFile.name}</span><span className="text-muted-foreground">{(htmlFile.size / (1024 * 1024)).toFixed(2)} MB</span><button type="button" onClick={() => setHtmlFile(null)} className="rounded p-1 hover:bg-muted" aria-label="Quitar archivo HTML"><X className="h-4 w-4" /></button></div>}
-            <PromptInput
-              onSubmit={handleSubmit}
-              accept="image/png,image/jpeg,image/webp,image/gif"
-              maxFiles={1}
-              maxFileSize={MAX_ICON_BYTES}
-              onError={(err) =>
-                setComposerError(
-                  err.code === "max_file_size"
-                    ? "La imagen pesa demasiado. Usa una de menos de 4 MB."
-                    : err.code === "accept"
-                      ? "Solo puedes adjuntar imágenes PNG, JPG, WEBP o GIF."
-                      : "Solo puedes adjuntar una imagen por mensaje.",
-                )
-              }
-              className="bg-card"
-            >
-              <AttachmentPreview />
-              <PromptInputTextarea
-                placeholder={waitingSecrets ? "Responde primero a la tarjeta de claves…" : "Pídele a Kero una web o una ilustración…"}
-                disabled={waitingSecrets}
-              />
-              <PromptInputFooter>
-                <PromptInputTools>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <PromptInputButton type="button" disabled={busy || waitingSecrets} aria-label="Seleccionar modo de Kero" title={`Modo actual: ${mode === "build" ? "Build Mode" : "Chat Mode"}`}>
-                        <Wrench className="h-4 w-4 text-primary" />
-                      </PromptInputButton>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" side="top" className="w-52">
-                      <DropdownMenuLabel>Modo de Kero</DropdownMenuLabel>
-                      <DropdownMenuRadioGroup value={mode} onValueChange={(value) => setMode(value as "build" | "chat")}>
-                        <DropdownMenuRadioItem value="build"><span className="font-medium">Build Mode</span></DropdownMenuRadioItem>
-                        <DropdownMenuRadioItem value="chat"><span className="font-medium">Chat Mode</span></DropdownMenuRadioItem>
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  <PromptInputButton type="button" onClick={() => htmlFileInputRef.current?.click()} disabled={busy || waitingSecrets} aria-label="Adjuntar archivo HTML" title="Adjuntar archivo HTML"><FileCode2 className="h-4 w-4 text-primary" /></PromptInputButton>
-                  <VoiceInputButton disabled={busy || waitingSecrets} onError={setComposerError} />
-                  <AttachButton disabled={busy || waitingSecrets} />
-                </PromptInputTools>
-                <PromptInputSubmit status={busy ? "submitted" : "ready"} disabled={busy || waitingSecrets} />
-              </PromptInputFooter>
-            </PromptInput>
+            <PromptInputProvider>
+              <PromptInput
+                onSubmit={handleSubmit}
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                maxFiles={1}
+                maxFileSize={MAX_ICON_BYTES}
+                onError={(err) =>
+                  setComposerError(
+                    err.code === "max_file_size"
+                      ? "La imagen pesa demasiado. Usa una de menos de 4 MB."
+                      : err.code === "accept"
+                        ? "Solo puedes adjuntar imágenes PNG, JPG, WEBP o GIF."
+                        : "Solo puedes adjuntar una imagen por mensaje.",
+                  )
+                }
+                className="bg-card"
+              >
+                <AttachmentPreview />
+                <PromptInputTextarea
+                  placeholder={waitingSecrets ? "Responde primero a la tarjeta de claves…" : "Pídele a Kero una web o una ilustración…"}
+                  disabled={waitingSecrets}
+                />
+                <PromptInputFooter>
+                  <PromptInputTools>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <PromptInputButton type="button" disabled={busy || waitingSecrets} aria-label="Seleccionar modo de Kero" title={`Modo actual: ${mode === "build" ? "Build Mode" : "Chat Mode"}`}>
+                          <Wrench className="h-4 w-4 text-primary" />
+                        </PromptInputButton>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" side="top" className="w-52">
+                        <DropdownMenuLabel>Modo de Kero</DropdownMenuLabel>
+                        <DropdownMenuRadioGroup value={mode} onValueChange={(value) => setMode(value as "build" | "chat")}>
+                          <DropdownMenuRadioItem value="build"><span className="font-medium">Build Mode</span></DropdownMenuRadioItem>
+                          <DropdownMenuRadioItem value="chat"><span className="font-medium">Chat Mode</span></DropdownMenuRadioItem>
+                        </DropdownMenuRadioGroup>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <PromptInputButton type="button" onClick={() => htmlFileInputRef.current?.click()} disabled={busy || waitingSecrets} aria-label="Adjuntar archivo HTML" title="Adjuntar archivo HTML"><FileCode2 className="h-4 w-4 text-primary" /></PromptInputButton>
+                    <VoiceInputButton disabled={busy || waitingSecrets} onError={setComposerError} />
+                    <AttachButton disabled={busy || waitingSecrets} />
+                  </PromptInputTools>
+                  <PromptInputSubmit status={busy ? "submitted" : "ready"} disabled={busy || waitingSecrets} />
+                </PromptInputFooter>
+              </PromptInput>
+  
+            </PromptInputProvider>
             {composerError && <p className="mt-2 text-xs text-destructive">{composerError}</p>}
             <p className="mt-2 text-center text-[11px] text-muted-foreground">
 El icono azul adjunta archivos HTML de hasta 15 MB. Puedes enviar más archivos en mensajes posteriores; las imágenes siguen usando el otro botón.
