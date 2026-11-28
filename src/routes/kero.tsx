@@ -439,8 +439,28 @@ function KeroStudio() {
     if (busy) return;
     const all = turnsRef.current;
     const index = all.findIndex((t) => t.id === keroId);
+    const failedTurn = all[index];
     const user = all[index - 1];
-    if (!user || user.role !== "user") return;
+    if (!failedTurn || failedTurn.role !== "kero" || !user || user.role !== "user") return;
+
+    // If file generation failed, keep the original prompt and plan and resume
+    // directly at the build step instead of making the user start over.
+    if (failedTurn.plan && failedTurn.buildStarted) {
+      const history = buildHistory(
+        all.slice(0, index - 1).map((t) =>
+          t.role === "user"
+            ? { role: "user" as const, text: t.text }
+            : { role: "kero" as const, text: [t.reply, t.summary].filter(Boolean).join("\\n") },
+        ),
+      );
+      patchKero(keroId, { status: "building", error: undefined, touches: undefined, touchesShown: undefined });
+      setBusy(true);
+      void runBuild(keroId, user.text, history, failedTurn.plan).finally(() => setBusy(false));
+      return;
+    }
+
+    // If the initial reply or planning step failed, retry that step while
+    // retaining the conversation that came before this request.
     setTurnsSynced((ts) => ts.filter((t) => t.id !== keroId && t.id !== user.id));
     void runTurn(user.text, user.image);
   }
