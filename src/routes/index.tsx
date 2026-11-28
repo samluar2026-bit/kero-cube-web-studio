@@ -61,7 +61,7 @@ function Welcome() {
           </p>
         </div>
 
-        <div className="mt-8 rounded-xl border bg-card p-8 shadow-card">
+        <div className="age-gate-border mt-8 rounded-xl border bg-card p-8 shadow-card">
           <h1 className="text-center text-3xl font-bold text-foreground">Bienvenido a Kero</h1>
           <p className="mt-3 text-center text-sm leading-relaxed text-muted-foreground">
             Esta web es para usuarios de <strong className="text-foreground">10 años</strong> o{" "}
