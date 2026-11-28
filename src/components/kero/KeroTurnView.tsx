@@ -102,7 +102,7 @@ export function KeroTurnView({
         )}
 
         {status === "thinking" && <KeroWorking label="Kero está pensando…" />}
-        {status === "waiting" && turn.timerDurationSeconds !== undefined && (
+        {status === "waiting" && turn.timerDurationSeconds !== undefined && turn.timerStartedAt !== undefined && (
           <div className="flex items-center gap-3 rounded-xl border bg-card p-4 shadow-card animate-in fade-in slide-in-from-bottom-2 duration-500">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
               <Timer className="h-5 w-5" />
@@ -110,7 +110,7 @@ export function KeroTurnView({
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">Kero empezará a crear tu web cuando termine</p>
               <p className="text-xs text-muted-foreground">
-                {turn.timerStartedAt ? "Temporizador en marcha" : "Preparando temporizador…"}
+                "Temporizador en marcha"
               </p>
             </div>
             <span className="font-mono text-xl font-bold tabular-nums">{timerLabel}</span>
