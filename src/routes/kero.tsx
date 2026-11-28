@@ -90,6 +90,7 @@ const SUGGESTIONS = [
   "Haz una web de cafetería",
   "Una web para mi taller de bicis con horarios y contacto",
   "Un portfolio para una fotógrafa",
+  "Haz una imagen de un perro",
 ];
 
 const CONNECTION_ERROR = "No se pudo contactar con Kero. Revisa tu conexión e inténtalo de nuevo.";
@@ -632,8 +633,7 @@ function KeroStudio() {
                   <KeroLogo eager className="h-24 w-24" />
                   <h1 className="mt-4 text-2xl font-bold">Hola, soy Kero.</h1>
                   <p className="mt-2 max-w-xs text-sm text-muted-foreground">
-                    Dime qué web necesitas. Primero te respondo, luego pienso un plan y después escribo
-                    los archivos.
+                    Dime qué web o ilustración necesitas. Primero te respondo y después preparo el resultado.
                   </p>
                   <div className="mt-6 flex w-full flex-col gap-2">
                     {SUGGESTIONS.map((s) => (
@@ -698,7 +698,7 @@ function KeroStudio() {
             >
               <AttachmentPreview />
               <PromptInputTextarea
-                placeholder={waitingSecrets ? "Responde primero a la tarjeta de claves…" : "Pídele a Kero una web…"}
+                placeholder={waitingSecrets ? "Responde primero a la tarjeta de claves…" : "Pídele a Kero una web o una ilustración…"}
                 disabled={waitingSecrets}
               />
               <PromptInputFooter>
