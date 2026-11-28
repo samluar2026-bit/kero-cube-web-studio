@@ -20,7 +20,7 @@ import { KeroVideoCanvas } from "./KeroVideoCanvas";
 export type KeroTurn = {
   id: string;
   role: "kero";
-  status: "replying" | "chat" | "thinking" | "waiting" | "secrets" | "building" | "checking" | "finishing" | "done" | "paused" | "error";
+  status: "reading" | "replying" | "chat" | "thinking" | "waiting" | "secrets" | "building" | "checking" | "finishing" | "done" | "paused" | "error";
   reply?: string;
   plan?: KeroPlan;
   thoughtSeconds?: number;
@@ -37,10 +37,10 @@ export type KeroTurn = {
   reviewSummary?: string;
 };
 
-export function KeroWorking({ label }: { label: string }) {
+export function KeroWorking({ label, file }: { label: string; file?: boolean }) {
   return (
     <div className="flex items-center gap-2.5 py-1">
-      <KeroLogo className="h-7 w-7 animate-pulse" />
+      <span className="relative inline-flex"><KeroLogo className="h-7 w-7 animate-pulse" />{file && <FileCode2 className="absolute -bottom-1 -right-1 h-4 w-4 rounded-sm bg-background p-0.5 text-primary" />}</span>
       <Shimmer as="span" className="text-sm font-medium">
         {label}
       </Shimmer>
@@ -96,6 +96,7 @@ export function KeroTurnView({
         <span className="font-display text-sm font-bold">Kero</span>
       </div>
       <MessageContent className="w-full gap-4 pl-8">
+        {status === "reading" && <KeroWorking label="Leyendo tu archivo HTML…" file />}
         {status === "replying" && !turn.reply ? (
           <KeroWorking label="Kero está escribiendo…" />
         ) : (
