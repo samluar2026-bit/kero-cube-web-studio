@@ -450,7 +450,7 @@ function KeroStudio() {
         all.slice(0, index - 1).map((t) =>
           t.role === "user"
             ? { role: "user" as const, text: t.text }
-            : { role: "kero" as const, text: [t.reply, t.summary].filter(Boolean).join("\n").join("\\n") },
+            : { role: "kero" as const, text: [t.reply, t.summary].filter(Boolean).join("\\n") },
         ),
       );
       patchKero(keroId, { status: "building", error: undefined, touches: undefined, touchesShown: undefined });
