@@ -10,7 +10,7 @@ import {
   Users,
   Workflow,
   X,
-  Virus,
+  Bug,
   Upload,
   ShieldCheck,
   FileSearch,
@@ -146,7 +146,7 @@ function Home() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5">
           <div className="flex items-center gap-3">
             <Button type="button" size="icon" aria-label="Abrir APK Hash Checker" title="APK Hash Checker" onClick={() => { setShowApkChecker(true); setApkReport(null); setApkError(null); }} className="h-10 w-10 bg-primary text-primary-foreground shadow-sm hover:bg-primary/90">
-              <Virus className="h-5 w-5" />
+              <Bug className="h-5 w-5" />
             </Button>
             <KeroLogo eager className="h-9 w-9" />
             <span className="font-display text-xl font-bold tracking-tight">Kero</span>
@@ -373,7 +373,7 @@ function Home() {
         <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-[#0B152C]/75 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="apk-checker-title">
           <section className="relative my-auto w-full max-w-2xl rounded-2xl border border-[#DCE5F2] bg-[#F4F7FB] p-5 text-[#0B152C] shadow-2xl sm:p-8">
             <Button type="button" variant="ghost" size="icon" aria-label="Cerrar analizador" onClick={() => { if (!apkBusy) setShowApkChecker(false); }} className="absolute right-3 top-3 text-[#4E5969] hover:bg-[#E7EEF8]"><X className="h-5 w-5" /></Button>
-            <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1256D8] text-white"><Virus className="h-6 w-6" /></div><div><p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#1256D8]">Kero Security</p><h2 id="apk-checker-title" className="text-2xl font-bold">APK Hash Checker</h2></div></div>
+            <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1256D8] text-white"><Bug className="h-6 w-6" /></div><div><p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#1256D8]">Kero Security</p><h2 id="apk-checker-title" className="text-2xl font-bold">APK Hash Checker</h2></div></div>
             <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#4E5969]">Calcula la huella SHA-256 del APK y revisa su cabecera ZIP. El archivo se procesa localmente en este navegador.</p>
             <label htmlFor="kero-apk-file" className="mt-6 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#9DB9E8] bg-white px-5 py-8 text-center hover:border-[#1256D8] hover:bg-[#F8FAFF]"><Upload className="h-8 w-8 text-[#1256D8]" /><span className="mt-3 font-semibold">Subir archivo APK</span><span className="mt-1 text-xs text-[#4E5969]">Selecciona un archivo .apk · Máximo 200 MB</span><input id="kero-apk-file" type="file" accept=".apk,application/vnd.android.package-archive" className="sr-only" disabled={apkBusy} onChange={(event) => { void analyzeApk(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label>
             {apkBusy && <div className="my-7 flex flex-col items-center rounded-xl border border-[#DCE5F2] bg-white px-4 py-8 text-center"><div className="relative flex h-20 w-20 items-center justify-center"><span className="absolute inset-0 animate-ping rounded-full bg-[#1256D8]/15" /><div className="relative flex h-16 w-16 animate-spin items-center justify-center rounded-full border-4 border-[#DCE5F2] border-t-[#1256D8]"><FileSearch className="h-7 w-7 text-[#1256D8]" /></div></div><p className="mt-4 font-semibold">Analizando APK…</p><p className="mt-1 text-xs text-[#4E5969]">Calculando SHA-256 y revisando la cabecera</p></div>}
