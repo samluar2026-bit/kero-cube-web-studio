@@ -196,7 +196,7 @@ function KeroStudio() {
     const firstUser = turns.find((turn) => turn.role === "user");
     const record: StoredConversation = {
       id: conversationId,
-      title: firstUser?.role === "user" ? firstUser.text.trim().slice(0, 48) || "Nueva conversación" : "Nueva conversación",
+      title: conversations.find((item) => item.id === conversationId)?.title ?? (firstUser?.role === "user" ? firstUser.text.trim().slice(0, 48) || "Nueva conversación" : "Nueva conversación"),
       updatedAt: Date.now(),
       turns,
       project,
