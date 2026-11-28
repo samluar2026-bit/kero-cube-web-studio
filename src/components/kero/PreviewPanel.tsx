@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Code2, ExternalLink, Eye, FileCode2, RotateCw } from "lucide-react";
+import { Check, Code2, ExternalLink, Eye, FileCode2, Globe, RotateCw } from "lucide-react";
 
 import { CodeBlock } from "@/components/ai-elements/code-block";
 import { KeroLogo } from "@/components/KeroLogo";
@@ -19,12 +19,18 @@ export function PreviewPanel({
   iconDataUrl,
   secrets,
   building,
+  onPublish,
+  publishing = false,
+  publishedUrl = null,
 }: {
   name: string | null;
   files: KeroFile[];
   iconDataUrl: string | null;
   secrets: Record<string, string>;
   building: boolean;
+  onPublish?: () => void;
+  publishing?: boolean;
+  publishedUrl?: string | null;
 }) {
   const [view, setView] = useState<"preview" | "code">("preview");
   const [selected, setSelected] = useState<string | null>(null);
@@ -66,6 +72,12 @@ export function PreviewPanel({
         </div>
         <p className="hidden truncate text-sm font-medium sm:block">{name ?? "Sin web todavía"}</p>
         <div className="flex items-center gap-1">
+          {onPublish && files.length > 0 && !building && (
+            <Button size="sm" onClick={onPublish} disabled={publishing} className="bg-blue-600 text-white hover:bg-blue-700">
+              {publishedUrl ? <Check className="mr-1 h-4 w-4" /> : <Globe className="mr-1 h-4 w-4" />}
+              {publishing ? "Publicando…" : publishedUrl ? "Publicado" : "Publicar"}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"
