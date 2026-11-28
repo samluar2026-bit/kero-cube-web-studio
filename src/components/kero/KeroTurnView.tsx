@@ -99,7 +99,11 @@ export function KeroTurnView({
         {status === "replying" && !turn.reply ? (
           <KeroWorking label="Kero está escribiendo…" />
         ) : (
-          turn.reply && <MessageResponse>{turn.reply}</MessageResponse>
+          turn.reply && (
+            <div className={status === "replying" ? "kero-response-shimmer" : undefined}>
+              <MessageResponse>{turn.reply}</MessageResponse>
+            </div>
+          )
         )}
 
         {status === "thinking" && <KeroWorking label="Kero está pensando…" />}
