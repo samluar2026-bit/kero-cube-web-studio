@@ -276,3 +276,66 @@ ${current}`,
     }
     return result;
   });
+
+
+/* ---------- 4. Revisar y corregir errores ---------- */
+
+export type KeroReview = {
+  files: { path: string; content: string }[];
+  issues: string[];
+  repaired: boolean;
+};
+
+export const keroReview = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({ files: z.array(fileSchema).min(1).max(12) }).parse(input),
+  )
+  .handler(async ({ data }): Promise<GeminiResult<KeroReview>> => {
+    const result = await generateJson<KeroReview>({
+      kind: "smart",
+      thinkingLevel: "high",
+      maxOutputTokens: 48000,
+      system: `${KERO_IDENTITY}
+
+Tu tarea: revisar los archivos terminados de una web antes de mostrarlos como finalizados.
+- Busca errores reales que puedan impedir que la página cargue o que una función implementada funcione: sintaxis JavaScript, referencias a elementos inexistentes, selectores/IDs inconsistentes, rutas de archivos incorrectas, etiquetas HTML mal cerradas cuando sea detectable, y errores evidentes de CSS.
+- No inventes errores ni cambies código solo por preferencias de estilo.
+- Si encuentras errores verificables, corrígelos directamente en los archivos correspondientes.
+- Conserva el diseño, textos, estructura y funciones que ya funcionan. No rehagas la web ni elimines características.
+- Devuelve TODOS los archivos recibidos, completos, incluso los que no cambiaste.
+- issues: lista breve de errores concretos encontrados y corregidos. Si no hay ninguno, devuelve una lista vacía.
+- repaired: true únicamente si modificaste al menos un archivo para corregir un error real.
+- Si no puedes confirmar un posible problema, no lo cambies ni lo presentes como error.
+- No afirmes que ejecutaste la web ni pruebas de navegador: solo estás haciendo una revisión estática del código.`,
+      parts: [{
+        text: data.files.map((file) => `--- ${file.path} ---\n${file.content}`).join("\n\n"),
+      }],
+      schema: {
+        type: "OBJECT",
+        properties: {
+          files: {
+            type: "ARRAY",
+            items: {
+              type: "OBJECT",
+              properties: { path: { type: "STRING" }, content: { type: "STRING" } },
+              required: ["path", "content"],
+            },
+          },
+          issues: { type: "ARRAY", items: { type: "STRING" } },
+          repaired: { type: "BOOLEAN" },
+        },
+        required: ["files", "issues", "repaired"],
+      },
+    });
+
+    if (result.ok) {
+      const reviewed = result.value.files
+        .map((file) => ({ path: file.path.replace(/^\\.?\\/+/, "").trim(), content: file.content }))
+        .filter((file) => file.path && file.content);
+      if (!reviewed.some((file) => file.path.endsWith(".html"))) {
+        return { ok: false, error: "La revisión no devolvió la página principal completa." };
+      }
+      result.value.files = reviewed;
+    }
+    return result;
+  });
