@@ -239,3 +239,22 @@
     border-color: oklch(0.96 0.008 250 / 82%);
   }
 }
+
+/* Kero Chef visual identity */
+.kero-chef {
+  background-image:
+    radial-gradient(ellipse at 8% 0%, oklch(0.82 0.13 75 / 10%), transparent 34rem),
+    radial-gradient(ellipse at 92% 12%, oklch(0.72 0.16 45 / 8%), transparent 30rem);
+}
+.kero-chef button,
+.kero-chef a {
+  -webkit-tap-highlight-color: transparent;
+}
+.kero-chef img {
+  background: color-mix(in oklab, var(--muted) 85%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kero-chef article {
+    animation: kero-rise 0.3s ease-out both;
+  }
+}
