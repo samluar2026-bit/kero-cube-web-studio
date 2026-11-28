@@ -459,7 +459,7 @@ function KeroStudio() {
     }
     const userTurn = all.slice(0, index).reverse().find((turn) => turn.role === "user");
     if (!userTurn || userTurn.role !== "user") return;
-    const history = buildHistory(all.slice(0, index - 1).map((turn) => turn.role === "user" ? { role: "user" as const, text: turn.text } : { role: "kero" as const, text: [turn.reply, turn.summary, turn.error].filter(Boolean).join("\n")));
+    const history = buildHistory(all.slice(0, index - 1).map((turn) => turn.role === "user" ? { role: "user" as const, text: turn.text } : { role: "kero" as const, text: [turn.reply, turn.summary, turn.error].filter(Boolean).join("\n") }));
     setBusy(true);
     void runBuild(interrupted.id, userTurn.text, history, interrupted.plan).finally(() => setBusy(false));
   }, [historyReady, turns, busy]);
