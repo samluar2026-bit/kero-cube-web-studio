@@ -52,6 +52,10 @@ function Welcome() {
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-12">
       <div className="pointer-events-none absolute inset-0 bg-grid opacity-60 [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
       <div className="pointer-events-none absolute inset-0 bg-hero" />
+      <div
+        aria-hidden="true"
+        className="age-gate-background-frame pointer-events-none absolute inset-3 z-[1] rounded-2xl sm:inset-5"
+      />
 
       <div className="relative w-full max-w-md">
         <div className="flex flex-col items-center text-center">
@@ -61,7 +65,7 @@ function Welcome() {
           </p>
         </div>
 
-        <div className="age-gate-border mt-8 rounded-xl border bg-card p-8 shadow-card">
+        <div className="mt-8 rounded-xl border bg-card p-8 shadow-card">
           <h1 className="text-center text-3xl font-bold text-foreground">Bienvenido a Kero</h1>
           <p className="mt-3 text-center text-sm leading-relaxed text-muted-foreground">
             Esta web es para usuarios de <strong className="text-foreground">10 años</strong> o{" "}
