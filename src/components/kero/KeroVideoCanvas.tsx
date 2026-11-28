@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Play, RotateCcw, Video, X } from "lucide-react";
+import { Download, Play, RotateCcw, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
