@@ -310,7 +310,7 @@ function KeroStudio() {
     persistCurrentConversation();
     const restoredTurns = (record.turns as Turn[]).map((turn) => {
       if (turn.role !== "kero") return turn;
-      if (["replying", "thinking", "waiting", "secrets", "building", "finishing"].includes(turn.status)) {
+      if (["replying", "searching", "thinking", "waiting", "secrets", "building", "finishing"].includes(turn.status)) {
         return { ...turn, status: "paused" as const };
       }
       return turn;
