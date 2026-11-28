@@ -312,7 +312,7 @@ function KeroStudio() {
     const restoredTurns = (record.turns as Turn[]).map((turn) => {
       if (turn.role !== "kero") return turn;
       if (["replying", "searching", "thinking", "waiting", "secrets", "building", "finishing"].includes(turn.status)) {
-        return { ...turn, status: "paused" as const };
+        return { ...turn, pausedFrom: turn.status, status: "paused" as const };
       }
       return turn;
     });
