@@ -800,6 +800,10 @@ function KeroStudio() {
                     <KeroTurnView
                       key={t.id}
                       turn={t}
+                      onPublish={() => void handlePublish()}
+                      canPublish={Boolean(project && !building && !publishedUrl)}
+                      publishing={publishing}
+                      publishedUrl={publishedUrl}
                       onSaveSecrets={(s) => void resumeAfterSecrets("saved", s)}
                       onSkipSecrets={() => void resumeAfterSecrets("skipped", [])}
                       onRetry={() => retry(t.id)}
@@ -882,7 +886,7 @@ El icono azul adjunta archivos HTML de hasta 15 MB. Puedes enviar más archivos 
           />
         </section>
       </div>
-      <Link to="/community" aria-label="Abrir comunidad Kero" title="Comunidad Kero" className="fixed top-20 right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg ring-1 ring-white/20 transition hover:bg-blue-700">
+      <Link to="/community" aria-label="Abrir comunidad Kero" title="Comunidad Kero" className="fixed top-[4.5rem] right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg ring-1 ring-white/20 transition hover:bg-blue-700">
         <Globe className="h-5 w-5" />
       </Link>
     </div>
