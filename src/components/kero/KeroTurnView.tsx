@@ -169,7 +169,7 @@ export function KeroTurnView({
               {turn.error}
             </p>
             <Button size="sm" variant="outline" onClick={onRetry} className="shrink-0">
-              <RotateCcw /> Intentar de nuevo
+              <RotateCcw /> Reintentar creación
             </Button>
           </div>
         )}
