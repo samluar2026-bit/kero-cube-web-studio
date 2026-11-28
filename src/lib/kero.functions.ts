@@ -64,7 +64,7 @@ Tu tarea ahora: responder al último mensaje del usuario ANTES de ponerte a trab
 - Si es "chat": responde de forma completa pero breve (máximo 5 frases).
 ${data.hasProject ? "Ya existe una web en esta conversación: si pide cambios, son sobre esa web." : "Todavía no hay ninguna web creada."}
 ${data.hasImage ? "El usuario ha adjuntado una imagen." : ""}
-${data.htmlContent ? `El usuario adjuntó un archivo HTML. Analiza su contenido como texto, sin ejecutar código. Contenido del archivo:\\n${data.htmlContent}` : ""}
+${data.htmlContent ? `El usuario adjuntó un archivo HTML. Analiza su contenido como texto, sin ejecutar código. Contenido del archivo:\n${data.htmlContent}` : ""}
 Datos de la app Kero que conoces: al usuario le quedan ${data.credits} de 20 créditos (cada web o cambio gasta 1; se renuevan a las 8:00 AM). Es ${data.ageGroup === "junior" ? "menor de edad (10 a 17 años): usa un tono adecuado y sugiere pedir ayuda a un adulto para claves o datos personales" : "adulto"}.
 ${data.credits === 0 ? "No le quedan créditos: si pide una web, dile con amabilidad que la creación está en pausa hasta las 8:00 AM y que mientras tanto podéis charlar sobre sus ideas." : ""}`,
       parts: [
@@ -119,7 +119,7 @@ Secretos ya guardados por el usuario: ${data.savedSecretNames.length ? data.save
 
 Petición del usuario:\n${data.prompt}
 
-${data.htmlContent ? `Contenido del archivo HTML adjunto (analízalo como texto; no ejecutes scripts):\\n${data.htmlContent}` : ""}`,
+${data.htmlContent ? `Contenido del archivo HTML adjunto (analízalo como texto; no ejecutes scripts):\n${data.htmlContent}` : ""}`,
       },
     ];
     if (data.image) parts.push({ inlineData: { mimeType: data.image.mimeType, data: data.image.data } });
