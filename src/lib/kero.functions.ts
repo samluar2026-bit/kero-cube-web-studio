@@ -45,7 +45,7 @@ export const keroReply = createServerFn({ method: "POST" })
         htmlContent: z.string().max(120_300).optional(),
         hasProject: z.boolean(),
         credits: z.number().int().min(0).max(110),
-        mode: z.enum(["build", "chat"]),
+        mode: z.enum(["build", "chat"]).default("build"),
         ageGroup: z.enum(["junior", "adult"]),
       })
       .parse(input),
