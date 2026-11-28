@@ -74,16 +74,16 @@ async function searchDuckDuckGoInstant(prompt: string): Promise<GroundedWebResul
     }
     const seen = new Set<string>();
     const sources = candidates
-      .filter((item): item is { uri: string; title?: string } => Boolean(item.uri && /^https?:\\/\\//i.test(item.uri)))
+      .filter((item): item is { uri: string; title?: string } => Boolean(item.uri && /^https?:\/\//i.test(item.uri)))
       .filter((item) => { if (seen.has(item.uri)) return false; seen.add(item.uri); return true; })
       .slice(0, 8)
       .map((item) => {
         let domain = item.uri;
-        try { domain = new URL(item.uri).hostname.replace(/^www\\./, ""); } catch { /* use URL text as fallback */ }
+        try { domain = new URL(item.uri).hostname.replace(/^www\./, ""); } catch { /* use URL text as fallback */ }
         return { title: item.title?.trim() || domain, uri: item.uri, domain };
       });
     const answerParts = [data.AbstractText?.trim(), ...((data.RelatedTopics ?? []).map((item) => item.Text?.trim()).filter(Boolean) as string[]).slice(0, 3)];
-    const answer = answerParts.filter(Boolean).join("\\n\\n");
+    const answer = answerParts.filter(Boolean).join("\n\n");
     if (!answer || sources.length === 0) return null;
     return { answer, sources, queries: [prompt] };
   } catch (error) {
