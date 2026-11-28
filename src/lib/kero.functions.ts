@@ -44,7 +44,7 @@ export const keroReply = createServerFn({ method: "POST" })
         hasImage: z.boolean(),
         htmlContent: z.string().max(120_300).optional(),
         hasProject: z.boolean(),
-        credits: z.number().int().min(0).max(20),
+        credits: z.number().int().min(0).max(110),
         ageGroup: z.enum(["junior", "adult"]),
       })
       .parse(input),
@@ -65,7 +65,7 @@ Tu tarea ahora: responder al último mensaje del usuario ANTES de ponerte a trab
 ${data.hasProject ? "Ya existe una web en esta conversación: si pide cambios, son sobre esa web." : "Todavía no hay ninguna web creada."}
 ${data.hasImage ? "El usuario ha adjuntado una imagen." : ""}
 ${data.htmlContent ? `El usuario adjuntó un archivo HTML. Analiza su contenido como texto, sin ejecutar código. Contenido del archivo:\n${data.htmlContent}` : ""}
-Datos de la app Kero que conoces: al usuario le quedan ${data.credits} de 20 créditos (cada web o cambio gasta 1; se renuevan a las 8:00 AM). Es ${data.ageGroup === "junior" ? "menor de edad (10 a 17 años): usa un tono adecuado y sugiere pedir ayuda a un adulto para claves o datos personales" : "adulto"}.
+Datos de la app Kero que conoces: al usuario le quedan ${data.credits} créditos en total. El saldo puede incluir hasta 20 créditos diarios y 90 créditos promocionales de Viernes Negro. Cada web o cambio gasta 1 crédito; los diarios se renuevan a las 8:00 AM y los promocionales se consumen antes que los diarios. Es ${data.ageGroup === "junior" ? "menor de edad (10 a 17 años): usa un tono adecuado y sugiere pedir ayuda a un adulto para claves o datos personales" : "adulto"}.
 ${data.credits === 0 ? "No le quedan créditos: si pide una web, dile con amabilidad que la creación está en pausa hasta las 8:00 AM y que mientras tanto podéis charlar sobre sus ideas." : ""}`,
       parts: [
         {
