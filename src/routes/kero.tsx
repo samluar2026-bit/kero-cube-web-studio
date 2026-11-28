@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChefHat, Coins, Download, History as HistoryIcon, MessageSquare, Monitor, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChefHat, Coins, Download, FileCode2, History as HistoryIcon, MessageSquare, Monitor, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -82,7 +82,7 @@ export const Route = createFileRoute("/kero")({
   component: KeroStudio,
 });
 
-type UserTurn = { id: string; role: "user"; text: string; image?: string };
+type UserTurn = { id: string; role: "user"; text: string; image?: string; htmlFileName?: string };
 type Turn = UserTurn | KeroTurn;
 type Project = { plan: KeroPlan; files: KeroFile[] };
 type Pending = { turnId: string; prompt: string; history: HistoryEntry[]; plan: KeroPlan };
@@ -139,6 +139,8 @@ function KeroStudio() {
   const [composerError, setComposerError] = useState<string | null>(null);
   const [mobileView, setMobileView] = useState<"chat" | "preview">("chat");
   const [showChef, setShowChef] = useState(false);
+  const [htmlFile, setHtmlFile] = useState<File | null>(null);
+  const htmlFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const stored = loadSecrets();
@@ -371,14 +373,14 @@ function KeroStudio() {
     }
   }
 
-  async function runTurn(prompt: string, image?: string) {
+  async function runTurn(prompt: string, image?: string, htmlContent?: string, htmlFileName?: string) {
     const userId = newId();
     const keroId = newId();
     const history = historyBefore(userId);
     setTurnsSynced((ts) => [
       ...ts,
-      { id: userId, role: "user", text: prompt, ...(image ? { image } : {}) },
-      { id: keroId, role: "kero", status: "replying" },
+      { id: userId, role: "user", text: prompt, ...(image ? { image } : {}), ...(htmlFileName ? { htmlFileName } : {}) },
+      { id: keroId, role: "kero", status: htmlContent ? "reading" : "replying" },
     ]);
     setBusy(true);
 
@@ -423,6 +425,7 @@ function KeroStudio() {
           prompt,
           history,
           hasImage: Boolean(image),
+          ...(htmlContent ? { htmlContent } : {}),
           hasProject: Boolean(projectRef.current),
           credits: currentCredits,
           ageGroup: status === "junior" ? "junior" : "adult",
@@ -455,6 +458,7 @@ function KeroStudio() {
         data: {
           prompt,
           history,
+          ...(htmlContent ? { htmlContent } : {}),
           ...(attachedImage ? { image: attachedImage } : {}),
           ...(currentPlan
             ? {
@@ -539,16 +543,32 @@ function KeroStudio() {
     void runTurn(user.text, user.image);
   }
 
-  function handleSubmit(message: PromptInputMessage) {
+  async function handleSubmit(message: PromptInputMessage) {
     setComposerError(null);
     const text = message.text.trim().slice(0, MAX_MESSAGE_CHARS);
-    if (!text || busy || waitingSecrets) return;
+    if ((!text && !htmlFile) || busy || waitingSecrets) return;
     const image = message.files.find((f) => f.mediaType?.startsWith("image/"))?.url;
     if (image && !splitDataUrl(image)) {
       setComposerError("Esa imagen no se pudo leer. Prueba con un PNG, JPG, WEBP o GIF.");
       return;
     }
-    void runTurn(text, image);
+    let htmlContent: string | undefined;
+    if (htmlFile) {
+      try {
+        const raw = await htmlFile.text();
+        const limit = 120_000;
+        htmlContent = raw.length > limit
+          ? `${raw.slice(0, limit)}\\n\\n[Archivo recortado para el análisis: se enviaron los primeros ${limit.toLocaleString()} caracteres de ${raw.length.toLocaleString()}.]`
+          : raw;
+      } catch {
+        setComposerError("No se pudo leer el archivo HTML. Inténtalo de nuevo.");
+        return;
+      }
+    }
+    const prompt = text || (htmlFile ? `Lee el archivo ${htmlFile.name} y dime qué contiene.` : "");
+    const fileName = htmlFile?.name;
+    setHtmlFile(null);
+    void runTurn(prompt, image, htmlContent, fileName);
   }
 
   function resetChat() {
@@ -728,6 +748,7 @@ function KeroStudio() {
                         {t.image && (
                           <img src={t.image} alt="Imagen adjunta" className="h-20 w-20 rounded-md object-cover" />
                         )}
+                        {t.htmlFileName && <div className="mb-2 flex items-center gap-2 rounded-md border border-primary/25 bg-primary/5 px-2.5 py-2 text-xs"><FileCode2 className="h-4 w-4 text-primary" /><span className="truncate">{t.htmlFileName}</span><span className="ml-auto text-primary">HTML</span></div>}
                         <p className="whitespace-pre-wrap">{t.text}</p>
                       </MessageContent>
                     </Message>
@@ -747,6 +768,8 @@ function KeroStudio() {
           </Conversation>
 
           <div className="shrink-0 border-t bg-background p-3">
+            <input ref={htmlFileInputRef} type="file" accept=".html,.htm,text/html" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; const isHtml = /\\.html?$/i.test(file.name) || file.type === "text/html"; if (!isHtml) { setComposerError("Solo se aceptan archivos HTML (.html o .htm)."); return; } if (file.size > 15 * 1024 * 1024) { setComposerError("El archivo supera el máximo de 15 MB. Elige uno más pequeño."); return; } setComposerError(null); setHtmlFile(file); }} />
+            {htmlFile && <div className="mb-2 flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-xs"><FileCode2 className="h-5 w-5 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{htmlFile.name}</span><span className="text-muted-foreground">{(htmlFile.size / (1024 * 1024)).toFixed(2)} MB</span><button type="button" onClick={() => setHtmlFile(null)} className="rounded p-1 hover:bg-muted" aria-label="Quitar archivo HTML"><X className="h-4 w-4" /></button></div>}
             <PromptInput
               onSubmit={handleSubmit}
               accept="image/png,image/jpeg,image/webp,image/gif"
@@ -770,6 +793,7 @@ function KeroStudio() {
               />
               <PromptInputFooter>
                 <PromptInputTools>
+                  <PromptInputButton type="button" onClick={() => htmlFileInputRef.current?.click()} disabled={busy || waitingSecrets} aria-label="Adjuntar archivo HTML" title="Adjuntar archivo HTML"><FileCode2 className="h-4 w-4 text-primary" /></PromptInputButton>
                   <AttachButton disabled={busy || waitingSecrets} />
                 </PromptInputTools>
                 <PromptInputSubmit status={busy ? "submitted" : "ready"} disabled={busy || waitingSecrets} />
@@ -777,7 +801,7 @@ function KeroStudio() {
             </PromptInput>
             {composerError && <p className="mt-2 text-xs text-destructive">{composerError}</p>}
             <p className="mt-2 text-center text-[11px] text-muted-foreground">
-              Adjunta una imagen y pide "úsala como icono" para ponerla de logo.
+El icono azul adjunta archivos HTML de hasta 15 MB. Puedes enviar más archivos en mensajes posteriores; las imágenes siguen usando el otro botón.
             </p>
           </div>
         </section>
