@@ -14,6 +14,7 @@ import type { KeroTouch } from "@/lib/kero-touches";
 
 import { FinishingTouches } from "./FinishingTouches";
 import { SecretsCard } from "./SecretsCard";
+import { KeroVideoCanvas } from "./KeroVideoCanvas";
 
 export type KeroTurn = {
   id: string;
@@ -29,6 +30,7 @@ export type KeroTurn = {
   touchesShown?: number;
   summary?: string;
   error?: string;
+  illustration?: { title: string; dataUrl: string };
 };
 
 export function KeroWorking({ label }: { label: string }) {
@@ -158,6 +160,17 @@ export function KeroTurnView({
           <p className="rounded-lg border bg-muted px-3 py-2 text-xs text-muted-foreground">
             Creación en pausa: no te quedan créditos. Vuelven a las 8:00 AM; mientras, charlamos sobre tus ideas.
           </p>
+        )}
+
+        {turn.illustration && (
+          <div className="space-y-3 rounded-xl border bg-card p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold">Ilustración creada: {turn.illustration.title}</p>
+              <KeroVideoCanvas imageDataUrl={turn.illustration.dataUrl} title={turn.illustration.title} />
+            </div>
+            <img src={turn.illustration.dataUrl} alt={`Ilustración de ${turn.illustration.title}`} className="max-h-80 w-full rounded-lg object-contain" />
+            <p className="text-xs text-muted-foreground">Creada con ilustraciones locales, sin créditos de IA.</p>
+          </div>
         )}
 
         {turn.summary && status !== "finishing" && <MessageResponse>{turn.summary}</MessageResponse>}
