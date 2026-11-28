@@ -1,7 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChefHat, Coins, Download, FileCode2, History as HistoryIcon, MessageSquare, Monitor, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChefHat, Coins, Download, FileCode2, Globe, History as HistoryIcon, MessageSquare, Monitor, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -32,6 +32,7 @@ import { loadSecrets, mergeSecrets, saveSecrets, secretsToRecord, type KeroSecre
 import { cn } from "@/lib/utils";
 import { deleteConversation, listConversations, saveConversation, type StoredConversation } from "@/lib/kero-history";
 import { createKeroIllustration, editKeroIllustration, isIllustrationEditRequest, isIllustrationRequest } from "@/lib/kero-illustrations";
+import { publishCommunitySite, publicSiteUrl } from "@/lib/kero-community";
 
 function refreshCredits(): number {
   if (typeof window === "undefined") return DAILY_CREDITS;
@@ -141,6 +142,9 @@ function KeroStudio() {
   const [mobileView, setMobileView] = useState<"chat" | "preview">("chat");
   const [showChef, setShowChef] = useState(false);
   const [htmlFile, setHtmlFile] = useState<File | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const htmlFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -175,6 +179,20 @@ function KeroStudio() {
     secretsRef.current = next;
     setSecretsState(next);
     saveSecrets(next);
+  }
+
+  async function handlePublish() {
+    if (!project || publishing || publishedUrl) return;
+    setPublishing(true);
+    setPublishError(null);
+    try {
+      const site = await publishCommunitySite({ files: project.files, title: project.plan.name, description: project.plan.description, iconDataUrl: icon });
+      setPublishedUrl(publicSiteUrl(site));
+    } catch (error) {
+      setPublishError(error instanceof Error ? error.message : "No se pudo publicar la web.");
+    } finally {
+      setPublishing(false);
+    }
   }
 
   useEffect(() => {
@@ -272,6 +290,8 @@ function KeroStudio() {
     setTurns([]);
     projectRef.current = null;
     setProjectState(null);
+    setPublishedUrl(null);
+    setPublishError(null);
     iconRef.current = null;
     setIconState(null);
     setConversationId(newId());
@@ -367,6 +387,8 @@ function KeroStudio() {
       await new Promise((r) => setTimeout(r, 500));
 
       patchKero(turnId, { status: "done", files: finalFiles, summary: `${result.value.summary} ${reviewSummary}`, reviewSummary });
+      setPublishedUrl(null);
+      setPublishError(null);
       setProject({ plan, files: finalFiles });
     } catch (error) {
       console.error("Kero build failed", error);
@@ -808,15 +830,22 @@ El icono azul adjunta archivos HTML de hasta 15 MB. Puedes enviar más archivos 
         </section>
 
         <section className={cn("min-h-0 flex-1 lg:block", mobileView === "preview" ? "block" : "hidden")}>
+          {publishError && <p role="alert" className="absolute bottom-20 right-4 z-20 max-w-sm rounded-lg border border-destructive/30 bg-background p-3 text-xs text-destructive shadow-lg">{publishError}</p>}
           <PreviewPanel
             name={project?.plan.name ?? null}
             files={project?.files ?? []}
             iconDataUrl={icon}
             secrets={secretRecord}
             building={building}
+            onPublish={() => void handlePublish()}
+            publishing={publishing}
+            publishedUrl={publishedUrl}
           />
         </section>
       </div>
+      <Link to="/community" aria-label="Abrir comunidad Kero" title="Comunidad Kero" className="fixed bottom-5 right-5 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg ring-1 ring-white/20 transition hover:bg-blue-700">
+        <Globe className="h-5 w-5" />
+      </Link>
     </div>
   );
 }
