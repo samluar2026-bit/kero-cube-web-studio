@@ -62,6 +62,44 @@ function KeroComplexWorking() {
   );
 }
 
+function KeroStreamingResponse({ text }: { text: string }) {
+  const [visibleCount, setVisibleCount] = useState(0);
+  const [complete, setComplete] = useState(false);
+
+  useEffect(() => {
+    let index = 0;
+    let timeout: number | undefined;
+    let cancelled = false;
+    setVisibleCount(0);
+    setComplete(false);
+
+    const revealNext = () => {
+      if (cancelled) return;
+      index += 1;
+      setVisibleCount(index);
+      if (index >= text.length) {
+        setComplete(true);
+        return;
+      }
+      const previous = text[index - 1];
+      const pause = /[.!?…,:;]/.test(previous) ? 260 : 38;
+      timeout = window.setTimeout(revealNext, pause);
+    };
+
+    timeout = window.setTimeout(revealNext, 180);
+    return () => {
+      cancelled = true;
+      if (timeout !== undefined) window.clearTimeout(timeout);
+    };
+  }, [text]);
+
+  return (
+    <div className={!complete ? "kero-response-shimmer" : undefined}>
+      <MessageResponse>{text.slice(0, visibleCount)}</MessageResponse>
+    </div>
+  );
+}
+
 export function KeroTurnView({
   turn,
   onSaveSecrets,
@@ -100,11 +138,7 @@ export function KeroTurnView({
         {status === "replying" && !turn.reply ? (
           <KeroWorking label="Kero está escribiendo…" />
         ) : (
-          turn.reply && (
-            <div className={status === "replying" ? "kero-response-shimmer" : undefined}>
-              <MessageResponse>{turn.reply}</MessageResponse>
-            </div>
-          )
+          turn.reply && <KeroStreamingResponse text={turn.reply} />
         )}
 
         {status === "thinking" && <KeroWorking label="Kero está pensando…" />}
