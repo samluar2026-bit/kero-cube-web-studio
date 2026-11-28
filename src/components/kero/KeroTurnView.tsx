@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, FileCode2, RotateCcw } from "lucide-react";
+import { AlertTriangle, Check, FileCode2, RotateCcw, Timer } from "lucide-react";
 
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
@@ -11,6 +11,7 @@ import type { KeroFile } from "@/lib/kero-preview";
 import type { KeroSecret } from "@/lib/kero-secrets";
 
 import type { KeroTouch } from "@/lib/kero-touches";
+import { useEffect, useState } from "react";
 
 import { FinishingTouches } from "./FinishingTouches";
 import { SecretsCard } from "./SecretsCard";
@@ -19,7 +20,7 @@ import { KeroVideoCanvas } from "./KeroVideoCanvas";
 export type KeroTurn = {
   id: string;
   role: "kero";
-  status: "replying" | "chat" | "thinking" | "secrets" | "building" | "finishing" | "done" | "paused" | "error";
+  status: "replying" | "chat" | "thinking" | "waiting" | "secrets" | "building" | "finishing" | "done" | "paused" | "error";
   reply?: string;
   plan?: KeroPlan;
   thoughtSeconds?: number;
@@ -31,6 +32,8 @@ export type KeroTurn = {
   summary?: string;
   error?: string;
   illustration?: { title: string; dataUrl: string };
+  timerDurationSeconds?: number;
+  timerStartedAt?: number;
 };
 
 export function KeroWorking({ label }: { label: string }) {
@@ -70,6 +73,18 @@ export function KeroTurnView({
   onRetry: () => void;
 }) {
   const { plan, status } = turn;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (status !== "waiting" || !turn.timerStartedAt) return;
+    const interval = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(interval);
+  }, [status, turn.timerStartedAt]);
+  const remainingSeconds = turn.timerStartedAt && turn.timerDurationSeconds
+    ? Math.max(0, Math.ceil((turn.timerStartedAt + turn.timerDurationSeconds * 1000 - now) / 1000))
+    : turn.timerDurationSeconds ?? 0;
+  const timerLabel = remainingSeconds >= 60
+    ? `${Math.floor(remainingSeconds / 60)} min ${remainingSeconds % 60} s`
+    : `${remainingSeconds} s`;
   const toolStarted = Boolean(plan && turn.buildStarted);
   const toolState = status === "building" ? "input-available" : status === "error" ? "output-error" : "output-available";
 
@@ -87,6 +102,20 @@ export function KeroTurnView({
         )}
 
         {status === "thinking" && <KeroWorking label="Kero está pensando…" />}
+        {status === "waiting" && turn.timerDurationSeconds !== undefined && (
+          <div className="flex items-center gap-3 rounded-xl border bg-card p-4 shadow-card animate-in fade-in slide-in-from-bottom-2 duration-500">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Timer className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">Kero empezará a crear tu web cuando termine</p>
+              <p className="text-xs text-muted-foreground">
+                {turn.timerStartedAt ? "Temporizador en marcha" : "Preparando temporizador…"}
+              </p>
+            </div>
+            <span className="font-mono text-xl font-bold tabular-nums">{timerLabel}</span>
+          </div>
+        )}
 
         {plan && (
           <div className="space-y-2">
