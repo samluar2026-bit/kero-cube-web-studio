@@ -30,6 +30,7 @@ import type { KeroFile } from "@/lib/kero-preview";
 import { loadSecrets, mergeSecrets, saveSecrets, secretsToRecord, type KeroSecret } from "@/lib/kero-secrets";
 import { cn } from "@/lib/utils";
 import { deleteConversation, listConversations, saveConversation, type StoredConversation } from "@/lib/kero-history";
+import { createKeroIllustration, isIllustrationRequest } from "@/lib/kero-illustrations";
 
 function refreshCredits(): number {
   if (typeof window === "undefined") return DAILY_CREDITS;
@@ -350,6 +351,16 @@ function KeroStudio() {
     setBusy(true);
 
     try {
+      if (!image && isIllustrationRequest(prompt)) {
+        patchKero(keroId, {
+          status: "chat",
+          reply: "Voy a preparar una ilustración con los dibujos disponibles. Después podrás animarla y exportarla como vídeo desde el botón de vídeo.",
+        });
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        patchKero(keroId, { illustration: createKeroIllustration(prompt) });
+        return;
+      }
+
       const currentCredits = refreshCredits();
       setCredits(currentCredits);
 
