@@ -339,3 +339,75 @@ Tu tarea: revisar los archivos terminados de una web antes de mostrarlos como fi
     }
     return result;
   });
+
+
+/* ---------- Kero Chef: recetas revisadas por IA ---------- */
+
+export type KeroChefRecipeResult = {
+  title: string;
+  description: string;
+  totalTime: string;
+  difficulty: string;
+  servings: number;
+  ingredients: { amount: string; name: string }[];
+  steps: { title: string; instruction: string; duration: string }[];
+  tips: string[];
+  imageQueries: string[];
+};
+
+export const keroChefRecipe = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({ prompt: z.string().min(2).max(1500) }).parse(input),
+  )
+  .handler(async ({ data }): Promise<GeminiResult<KeroChefRecipeResult>> => {
+    return generateJson<KeroChefRecipeResult>({
+      kind: "smart",
+      thinkingLevel: "high",
+      maxOutputTokens: 6000,
+      system: `Eres Kero Chef, un asistente de cocina en español. Prepara una receta clara y realista a partir de lo que pide el usuario.
+- Si menciona ingredientes disponibles, prioriza recetas que los aprovechen y aclara qué ingredientes extra hacen falta.
+- No inventes que una receta es tradicional o auténtica si no estás seguro.
+- Da cantidades comprensibles, pasos ordenados y tiempos aproximados realistas.
+- Mantén la receta apropiada para un usuario joven. Indica brevemente cuándo debe ayudar una persona adulta con herramientas cortantes, calor, horno o cocina.
+- No recomiendes consumir alimentos crudos que deban cocinarse ni omitas precauciones básicas de higiene y cocción.
+- Si falta información, elige una opción sencilla y explica cualquier supuesto en tips.
+- imageQueries: devuelve de 1 a 2 búsquedas cortas en inglés para encontrar fotografías reales de la receta o sus ingredientes en Wikimedia Commons. No escribas URLs.
+- No afirmes que las fotografías ya fueron encontradas; la aplicación las buscará después.
+- Devuelve entre 4 y 12 ingredientes, entre 3 y 9 pasos, y hasta 4 consejos.
+- difficulty debe ser "Fácil", "Media" o "Avanzada". totalTime debe ser texto breve como "30 minutos". servings debe ser un número entre 1 y 12.`,
+      parts: [{ text: `Petición del usuario: ${data.prompt}` }],
+      schema: {
+        type: "OBJECT",
+        properties: {
+          title: { type: "STRING" },
+          description: { type: "STRING" },
+          totalTime: { type: "STRING" },
+          difficulty: { type: "STRING", enum: ["Fácil", "Media", "Avanzada"] },
+          servings: { type: "INTEGER" },
+          ingredients: {
+            type: "ARRAY",
+            items: {
+              type: "OBJECT",
+              properties: { amount: { type: "STRING" }, name: { type: "STRING" } },
+              required: ["amount", "name"],
+            },
+          },
+          steps: {
+            type: "ARRAY",
+            items: {
+              type: "OBJECT",
+              properties: {
+                title: { type: "STRING" },
+                instruction: { type: "STRING" },
+                duration: { type: "STRING" },
+              },
+              required: ["title", "instruction", "duration"],
+            },
+          },
+          tips: { type: "ARRAY", items: { type: "STRING" } },
+          imageQueries: { type: "ARRAY", items: { type: "STRING" } },
+        },
+        required: ["title", "description", "totalTime", "difficulty", "servings", "ingredients", "steps", "tips", "imageQueries"],
+      },
+    });
+  });
