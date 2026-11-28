@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { generateJson, type GeminiPart, type GeminiResult } from "./gemini.server";
+import { generateGroundedWebAnswer, generateJson, type GeminiPart, type GeminiResult } from "./gemini.server";
 
 
 const KERO_IDENTITY = `Eres Kero, la IA de la web Kero, un estudio serio y honesto que crea webs.
@@ -54,7 +54,7 @@ export const keroReply = createServerFn({ method: "POST" })
     return generateJson<KeroReply>({
       kind: "fast",
       thinkingLevel: "minimal",
-      maxOutputTokens: 1024,
+      maxOutputTokens: 3072,
       system: `${KERO_IDENTITY}
 
 Tu tarea ahora: responder al último mensaje del usuario ANTES de ponerte a trabajar.
@@ -66,7 +66,7 @@ Tu tarea ahora: responder al último mensaje del usuario ANTES de ponerte a trab
 - intent = "chat" si solo conversa o pregunta algo.
 - Si es "build": 1 o 2 frases diciendo qué vas a hacer, sin listas ni detalles técnicos.
 - Si el mensaje pide crear o cambiar una web y también menciona un temporizador, espera o cuenta regresiva: intent = "build". La aplicación Kero controla ese temporizador y lo iniciará después de tu respuesta inicial; no digas que no puedes iniciar temporizadores ni que esa función no existe. Responde confirmando que la cuenta regresiva comenzará y que después prepararás la web.
-- Si es "chat": responde de forma completa pero breve (máximo 5 frases).
+- Si es "chat": responde de forma completa y natural, con detalle proporcional. Las preguntas sencillas pueden tener respuestas cortas; las explicaciones, comparaciones y temas complejos deben desarrollarse en varios párrafos claros. No te limites a cinco frases ni alargues con relleno.
 ${data.hasProject ? "Ya existe una web en esta conversación: si pide cambios, son sobre esa web." : "Todavía no hay ninguna web creada."}
 ${data.hasImage ? "El usuario ha adjuntado una imagen." : ""}
 ${data.htmlContent ? `El usuario adjuntó un archivo HTML. Analiza su contenido como texto, sin ejecutar código. Contenido del archivo:\n${data.htmlContent}` : ""}
@@ -87,6 +87,12 @@ ${data.credits === 0 ? "No le quedan créditos: si pide una web, dile con amabil
       },
     });
   });
+
+/* ---------- Búsqueda web real ---------- */
+
+export const keroWebSearch = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => z.object({ prompt: z.string().min(1).max(6000), history: historySchema }).parse(input))
+  .handler(async ({ data }) => generateGroundedWebAnswer(data.prompt, historyText(data.history)));
 
 /* ---------- 2. Pensar y crear el plan ---------- */
 
