@@ -96,9 +96,9 @@ const SUGGESTIONS = [
 const CONNECTION_ERROR = "No se pudo contactar con Kero. Revisa tu conexión e inténtalo de nuevo.";
 
 function requestedBuildTimerSeconds(prompt: string): number | null {
-  const match = prompt.match(/(?:temporizador|timer|espera|esperar|en)\\s*(?:de\\s*)?(\\d{1,4})\\s*(segundos?|secs?|s|minutos?|mins?|min)\\b/i)
-    ?? prompt.match(/(\\d{1,4})\\s*(segundos?|secs?|s|minutos?|mins?|min)\\b/i);
-  if (!match) return null;
+  const match = prompt.match(/(?:temporizador|timer|espera|esperar|en)\s*(?:de\s*)?(\d{1,4})\s*(segundos?|secs?|s|minutos?|mins?|min)\b/i)
+    ?? prompt.match(/(\d{1,4})\s*(segundos?|secs?|s|minutos?|mins?|min)\b/i);
+  if (!match) return /temporizador|timer/i.test(prompt) ? 30 : null;
   const amount = Number(match[1]);
   if (!Number.isFinite(amount) || amount <= 0) return null;
   const unit = match[2].toLowerCase();
