@@ -30,7 +30,7 @@ import type { KeroFile } from "@/lib/kero-preview";
 import { loadSecrets, mergeSecrets, saveSecrets, secretsToRecord, type KeroSecret } from "@/lib/kero-secrets";
 import { cn } from "@/lib/utils";
 import { deleteConversation, listConversations, saveConversation, type StoredConversation } from "@/lib/kero-history";
-import { createKeroIllustration, isIllustrationRequest } from "@/lib/kero-illustrations";
+import { createKeroIllustration, editKeroIllustration, isIllustrationEditRequest, isIllustrationRequest } from "@/lib/kero-illustrations";
 
 function refreshCredits(): number {
   if (typeof window === "undefined") return DAILY_CREDITS;
@@ -352,6 +352,28 @@ function KeroStudio() {
     setBusy(true);
 
     try {
+      if (!image && isIllustrationEditRequest(prompt)) {
+        const previousIllustration = [...turnsRef.current]
+          .reverse()
+          .find((turn) => turn.role === "kero" && turn.id !== keroId && turn.illustration)?.illustration;
+        if (previousIllustration) {
+          const edited = editKeroIllustration(previousIllustration, prompt);
+          if (edited) {
+            patchKero(keroId, {
+              status: "chat",
+              reply: "He actualizado la ilustración anterior con ese cambio. Puedes seguir pidiéndome ajustes.",
+              illustration: edited,
+            });
+            return;
+          }
+          patchKero(keroId, {
+            status: "chat",
+            reply: "Encontré tu ilustración anterior, pero todavía no tengo una edición local para ese cambio. Por ahora puedo añadir o quitar huesos, poner un sombrero o agregar gafas.",
+          });
+          return;
+        }
+      }
+
       if (!image && isIllustrationRequest(prompt)) {
         patchKero(keroId, {
           status: "chat",
