@@ -12,6 +12,10 @@ export const Route = createFileRoute("/sandbox")({
     meta: [
       { title: "Kero Sandbox — React Studio" },
       { name: "description", content: "Laboratorio de proyectos React y TypeScript de Kero." },
+      { property: "og:title", content: "Kero Sandbox — React Studio" },
+      { property: "og:description", content: "Laboratorio de proyectos React y TypeScript de Kero." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: ReactSandbox,

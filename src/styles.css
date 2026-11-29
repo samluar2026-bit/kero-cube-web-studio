@@ -291,3 +291,12 @@
     -webkit-text-fill-color: currentColor;
   }
 }
+
+@keyframes kero-ghost {
+  0%, 100% { opacity: 1; filter: saturate(1); transform: translateY(0); }
+  50% { opacity: .35; filter: saturate(0) brightness(1.35); transform: translateY(-3px); }
+}
+.kero-ghost { animation: kero-ghost 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .kero-ghost { animation: none; }
+}

@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { buildPreviewDoc, type KeroFile } from "@/lib/kero-preview";
 import { cn } from "@/lib/utils";
 
-function languageFor(path: string): "html" | "css" | "javascript" {
+function languageFor(path: string): "html" | "css" | "javascript" | "jsx" {
+  if (path.endsWith(".jsx")) return "jsx";
   if (path.endsWith(".css")) return "css";
   if (path.endsWith(".js")) return "javascript";
   return "html";
@@ -73,12 +74,12 @@ export function PreviewPanel({
         <p className="hidden truncate text-sm font-medium sm:block">{name ?? "Sin web todavía"}</p>
         <div className="flex items-center gap-1">
           {onPublish && files.length > 0 && !building && (
-            <Button size="sm" onClick={onPublish} disabled={publishing || Boolean(publishedUrl)} className="bg-blue-600 text-white hover:bg-blue-700">
+            <Button size="sm" onClick={onPublish} disabled={publishing || Boolean(publishedUrl)} className="bg-primary text-primary-foreground hover:bg-primary/90">
               {publishedUrl ? <Check className="mr-1 h-4 w-4" /> : <Globe className="mr-1 h-4 w-4" />}
               {publishing ? "Publicando…" : publishedUrl ? "Publicado" : "Publicar"}
             </Button>
           )}
-          {publishedUrl && <a href={publishedUrl} target="_blank" rel="noopener noreferrer" className="hidden text-xs font-medium text-blue-600 underline sm:inline">Abrir enlace</a>}
+          {publishedUrl && <a href={publishedUrl} target="_blank" rel="noopener noreferrer" className="hidden text-xs font-medium text-primary underline sm:inline">Abrir enlace</a>}
           <Button
             variant="ghost"
             size="icon"

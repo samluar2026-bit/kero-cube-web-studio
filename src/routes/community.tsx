@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { currentCommunityOwnerId, listCommunitySites, publicSiteUrl, unpublishCommunitySite, type PublishedSite } from "@/lib/kero-community";
 
 export const Route = createFileRoute("/community")({
-  head: () => ({ meta: [{ title: "Comunidad Kero" }, { name: "description", content: "Webs publicadas por la comunidad Kero." }] }),
+  head: () => ({ meta: [{ title: "Comunidad Kero" }, { name: "description", content: "Webs publicadas por la comunidad Kero." }, { property: "og:title", content: "Comunidad Kero — Webs publicadas" }, { property: "og:description", content: "Explora webs compartidas voluntariamente por la comunidad Kero." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: CommunityPage,
 });
 

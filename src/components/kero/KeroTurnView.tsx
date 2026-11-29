@@ -15,16 +15,18 @@ import { useEffect, useState } from "react";
 
 import { FinishingTouches } from "./FinishingTouches";
 import { SecretsCard } from "./SecretsCard";
-import { KeroVideoCanvas } from "./KeroVideoCanvas";
+import { IllustrationView } from "./IllustrationView";
 
 export type KeroTurn = {
   id: string;
   role: "kero";
-  status: "reading" | "replying" | "chat" | "searching" | "webResults" | "thinking" | "waiting" | "secrets" | "building" | "checking" | "finishing" | "done" | "paused" | "error";
+  status: "reading" | "replying" | "chat" | "searching" | "webResults" | "thinking" | "waiting" | "secrets" | "building" | "checking" | "react" | "finishing" | "done" | "paused" | "error";
   pausedFrom?: KeroTurn["status"];
   reply?: string;
   plan?: KeroPlan;
   thoughtSeconds?: number;
+  reactStartedAt?: number;
+  reactSeconds?: number;
   secretsResult?: "saved" | "skipped";
   buildStarted?: boolean;
   files?: KeroFile[];
@@ -85,7 +87,7 @@ function KeroStreamingResponse({ text }: { text: string }) {
         return;
       }
       const previous = text[index - 1];
-      const pause = /[.!?…,:;]/.test(previous) ? 260 : 38;
+      const pause = /[.!?…,:;]/.test(previous ?? "") ? 260 : 38;
       timeout = window.setTimeout(revealNext, pause);
     };
 
@@ -125,7 +127,7 @@ export function KeroTurnView({
   const { plan, status } = turn;
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    if (status !== "waiting" || !turn.timerStartedAt) return;
+    if (status !== "react" && (status !== "waiting" || !turn.timerStartedAt)) return;
     const interval = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(interval);
   }, [status, turn.timerStartedAt]);
@@ -175,6 +177,16 @@ export function KeroTurnView({
         )}
 
         {status === "thinking" && <KeroWorking label="Kero está pensando…" />}
+        {(status === "react" || turn.reactSeconds !== undefined) && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 px-3 py-3" role="status">
+            <KeroLogo className={status === "react" ? "kero-ghost h-8 w-8 shrink-0" : "h-8 w-8 shrink-0"} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">{status === "react" ? "Haciendo la exportación React y JSX…" : "Exportación React y JSX lista"}</p>
+              <p className="text-xs text-muted-foreground">react/KeroSite.jsx · Vista aislada</p>
+            </div>
+            <span className="font-mono text-xs tabular-nums text-muted-foreground">{(turn.reactSeconds ?? Math.max(0, (now - (turn.reactStartedAt ?? now)) / 1000)).toFixed(2)} s</span>
+          </div>
+        )}
         {status === "checking" && (
           <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-3 text-sm">
             <CircleX className="h-5 w-5 shrink-0 text-destructive" />
@@ -286,16 +298,7 @@ export function KeroTurnView({
           </div>
         )}
 
-        {turn.illustration && (
-          <div className="space-y-3 rounded-xl border bg-card p-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-semibold">Ilustración creada: {turn.illustration.title}</p>
-              <KeroVideoCanvas imageDataUrl={turn.illustration.dataUrl} title={turn.illustration.title} />
-            </div>
-            <img src={turn.illustration.dataUrl} alt={`Ilustración de ${turn.illustration.title}`} className="max-h-80 w-full rounded-lg object-contain" />
-            <p className="text-xs text-muted-foreground">Creada con ilustraciones locales, sin créditos de IA.</p>
-          </div>
-        )}
+        {turn.illustration && <IllustrationView illustration={turn.illustration} />}
 
         {turn.summary && status !== "finishing" && <MessageResponse>{turn.summary}</MessageResponse>}
 

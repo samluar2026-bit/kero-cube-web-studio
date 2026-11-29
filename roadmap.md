@@ -1,5 +1,5 @@
-# Kero
-- [ ] Conectar Groq con clave privada y comprobar catálogos reales.
-- [ ] Rotación silenciosa Gemini → Groq y pruebas de fallos.
-- [ ] 20 créditos, consumo por trabajo, recarga a las 8 AM y pausa con charla.
-- [ ] Toques finales reales, detalles e iconos; verificar flujo completo.
+# Kero — mejoras actuales
+- [ ] Acomodar Kero IA y Webs publicadas sin superposiciones.
+- [ ] Ilustraciones SVG locales variables, ampliación y descarga PNG sin créditos de IA.
+- [ ] Exportación React/JSX real con logo fantasmal y duración medida.
+- [ ] Corregir errores existentes, comprobar historial y probar los flujos modificados.

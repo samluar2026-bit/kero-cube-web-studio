@@ -91,12 +91,12 @@ export async function listConversations(): Promise<StoredConversation[]> {
             const storedTurns = new Map(
               stored.turns
                 .filter((turn): turn is Record<string, unknown> => Boolean(turn) && typeof turn === "object")
-                .map((turn) => [String(turn.id), turn]),
+                .map((turn) => [String(turn["id"]), turn]),
             );
             const mergedTurns = backup.turns.map((turn) => {
               if (!turn || typeof turn !== "object") return turn;
               const compact = turn as Record<string, unknown>;
-              const full = storedTurns.get(String(compact.id));
+              const full = storedTurns.get(String(compact["id"]));
               return full ? { ...full, ...compact } : compact;
             });
             byId.set(backup.id, {

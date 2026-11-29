@@ -1,5 +1,8 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { strToU8, zipSync } from "fflate";
+import { prepareReactExport } from "@/lib/kero-react-export";
+import { buildPreviewDoc } from "@/lib/kero-preview";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ChefHat, Coins, Download, FileCode2, Globe, History as HistoryIcon, MessageSquare, Mic, Monitor, Pencil, Plus, Trash2, Wrench, X } from "lucide-react";
 
@@ -120,7 +123,7 @@ function requestedBuildTimerSeconds(prompt: string): number | null {
   if (!match) return /temporizador|timer/i.test(prompt) ? 30 : null;
   const amount = Number(match[1]);
   if (!Number.isFinite(amount) || amount <= 0) return null;
-  const unit = match[2].toLowerCase();
+  const unit = (match[2] ?? "s").toLowerCase();
   const seconds = /^(m|min|mins|minuto|minutos)$/.test(unit) ? amount * 60 : amount;
   return Math.min(3600, Math.max(1, seconds));
 }
@@ -164,36 +167,7 @@ function KeroStudio() {
   const [publishing, setPublishing] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [publishError, setPublishError] = useState<string | null>(null);
-  const [communityPosition, setCommunityPosition] = useState({ top: 72, right: 16 });
-  const communityDrag = useRef<{ pointerId: number; startX: number; startY: number; startTop: number; startRight: number; moved: boolean } | null>(null);
-  const suppressCommunityClick = useRef(false);
   const htmlFileInputRef = useRef<HTMLInputElement | null>(null);
-
-  function startCommunityDrag(event: React.PointerEvent<HTMLAnchorElement>) {
-    if (event.button !== 0 && event.pointerType === "mouse") return;
-    communityDrag.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startTop: communityPosition.top, startRight: communityPosition.right, moved: false };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-
-  function moveCommunityButton(event: React.PointerEvent<HTMLAnchorElement>) {
-    const drag = communityDrag.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    const dx = event.clientX - drag.startX;
-    const dy = event.clientY - drag.startY;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) drag.moved = true;
-    if (!drag.moved) return;
-    setCommunityPosition({
-      top: Math.min(Math.max(8, window.innerHeight - 56), Math.max(8, drag.startTop + dy)),
-      right: Math.min(Math.max(8, window.innerWidth - 56), Math.max(8, drag.startRight - dx)),
-    });
-  }
-
-  function endCommunityDrag(event: React.PointerEvent<HTMLAnchorElement>) {
-    const drag = communityDrag.current;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    suppressCommunityClick.current = drag.moved;
-    communityDrag.current = null;
-  }
 
   useEffect(() => {
     const stored = loadSecrets();
@@ -252,7 +226,7 @@ function KeroStudio() {
       if (active) {
         const restoredTurns = (active.turns as Turn[]).map((turn) => {
           if (turn.role !== "kero") return turn;
-          if (["reading", "replying", "searching", "thinking", "waiting", "secrets", "building", "checking", "finishing"].includes(turn.status)) {
+          if (["reading", "replying", "searching", "thinking", "waiting", "secrets", "building", "checking", "react", "finishing"].includes(turn.status)) {
             return { ...turn, pausedFrom: turn.status, status: "paused" as const };
           }
           return turn;
@@ -311,7 +285,7 @@ function KeroStudio() {
     persistCurrentConversation();
     const restoredTurns = (record.turns as Turn[]).map((turn) => {
       if (turn.role !== "kero") return turn;
-      if (["reading", "replying", "searching", "thinking", "waiting", "secrets", "building", "checking", "finishing"].includes(turn.status)) {
+      if (["reading", "replying", "searching", "thinking", "waiting", "secrets", "building", "checking", "react", "finishing"].includes(turn.status)) {
         return { ...turn, pausedFrom: turn.status, status: "paused" as const };
       }
       return turn;
@@ -419,6 +393,14 @@ function KeroStudio() {
         reviewSummary = "La revisión automática no pudo completarse. La web generada se conserva sin cambios.";
       }
 
+      // Produce a usable React wrapper, without claiming a native React rewrite.
+      const reactStartedAt = Date.now();
+      patchKero(turnId, { status: "react", reactStartedAt, files: finalFiles });
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      finalFiles = prepareReactExport(finalFiles, plan.name, iconRef.current);
+      const reactSeconds = (Date.now() - reactStartedAt) / 1000;
+      patchKero(turnId, { reactSeconds, files: finalFiles });
+
       // Descontar 1 crédito al completar la web
       const remaining = spendCredit();
       setCredits(remaining);
@@ -450,10 +432,10 @@ function KeroStudio() {
     const index = all.findIndex((turn) => turn.role === "kero" && turn.status === "paused" && turn.plan && turn.buildStarted && !resumeAttemptedRef.current.has(turn.id));
     if (index < 0) return;
     const interrupted = all[index];
-    if (interrupted.role !== "kero" || !interrupted.plan) return;
+    if (!interrupted || interrupted.role !== "kero" || !interrupted.plan) return;
     resumeAttemptedRef.current.add(interrupted.id);
     if (interrupted.pausedFrom === "finishing" && interrupted.files?.length) {
-      patchKero(interrupted.id, { status: "done", touchesShown: interrupted.touches?.length ?? interrupted.touchesShown, summary: interrupted.summary || "La web se terminó de crear." });
+      patchKero(interrupted.id, { status: "done", touchesShown: interrupted.touches?.length ?? interrupted.touchesShown ?? 0, summary: interrupted.summary || "La web se terminó de crear." });
       setProject({ plan: interrupted.plan, files: interrupted.files });
       return;
     }
@@ -487,7 +469,7 @@ function KeroStudio() {
       if (!image && isIllustrationEditRequest(prompt)) {
         const previousIllustration = [...turnsRef.current]
           .reverse()
-          .find((turn) => turn.role === "kero" && turn.id !== keroId && turn.illustration)?.illustration;
+          .find((turn): turn is KeroTurn => turn.role === "kero" && turn.id !== keroId && Boolean(turn.illustration))?.illustration;
         if (previousIllustration) {
           const edited = editKeroIllustration(previousIllustration, prompt);
           if (edited) {
@@ -509,10 +491,11 @@ function KeroStudio() {
       if (!image && isIllustrationRequest(prompt)) {
         patchKero(keroId, {
           status: "chat",
-          reply: "Voy a preparar una ilustración con los dibujos disponibles. Después podrás animarla y exportarla como vídeo desde el botón de vídeo.",
+          reply: "Prepararé una ilustración SVG según el tema y los detalles de tu pedido, sin créditos de IA. Es un dibujo vectorial, no una fotografía.",
         });
         await new Promise((resolve) => setTimeout(resolve, 350));
-        patchKero(keroId, { illustration: createKeroIllustration(prompt) });
+        const illustration = createKeroIllustration(prompt);
+        patchKero(keroId, illustration ? { illustration } : { reply: "Todavía no puedo dibujar ese tema localmente. Puedo crear animales, flores, árboles, montañas, una casa, un robot o una taza de café, con fondo de noche, mar o campo. No usaré una imagen distinta a la que pediste." });
         return;
       }
 
@@ -650,7 +633,11 @@ function KeroStudio() {
             : { role: "kero" as const, text: [t.reply, t.summary, t.error].filter(Boolean).join("\n") },
         ),
       );
-      patchKero(keroId, { status: "building", error: undefined, touches: undefined, touchesShown: undefined });
+      setTurnsSynced((ts) => ts.map((turn) => {
+        if (turn.role !== "kero" || turn.id !== keroId) return turn;
+        const { error: _error, touches: _touches, touchesShown: _shown, ...rest } = turn;
+        return { ...rest, status: "building" };
+      }));
       setBusy(true);
       void runBuild(keroId, user.text, history, failedTurn.plan).finally(() => setBusy(false));
       return;
@@ -696,20 +683,20 @@ function KeroStudio() {
 
   function downloadProjectZip() {
     if (!project || project.files.length === 0) return;
-    const zipName = `${(project.plan.name || "kero-web").toLowerCase().replace(/[^a-z0-9_-]/g, "-")}.html`;
-    const mainFile = project.files.find((f) => f.path.endsWith("index.html")) ?? project.files[0];
-    if (!mainFile) return;
-    const blob = new Blob([mainFile.content], { type: "text/html;charset=utf-8" });
+    const contents = Object.fromEntries(project.files.map((file) => [file.path, strToU8(file.content)]));
+    contents["index.html"] = strToU8(buildPreviewDoc(project.files, { iconDataUrl: icon, secrets: {} }));
+    const zip = zipSync(contents);
+    const blob = new Blob([new Uint8Array(zip)], { type: "application/zip" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = zipName;
-    a.click();
-    URL.revokeObjectURL(a);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${project.plan.name.toLowerCase().replace(/[^a-z0-9_-]/g, "-") || "kero-web"}.zip`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   const secretRecord = useMemo(() => secretsToRecord(secrets), [secrets]);
-  const building = turns.some((t) => t.role === "kero" && (t.status === "building" || t.status === "finishing"));
+  const building = turns.some((t) => t.role === "kero" && (t.status === "building" || t.status === "checking" || t.status === "react" || t.status === "finishing"));
 
   if (!status) {
     return <div className="min-h-screen bg-background" />;
@@ -719,20 +706,18 @@ function KeroStudio() {
 
   return (
     <div className="flex h-dvh flex-col bg-background text-foreground">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-4">
-        <div className="flex min-w-0 translate-y-5 items-center gap-2">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-3 py-2 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2">
           <Button asChild variant="ghost" size="icon" aria-label="Volver al inicio">
             <Link to="/inicio">
               <ArrowLeft />
             </Link>
           </Button>
           <KeroLogo eager className="h-8 w-8" />
-          <span className="font-display text-lg font-bold">Kero</span>
-          <span className="hidden rounded bg-accent px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-accent-foreground sm:inline">
-            IA
-          </span>
+          <span className="whitespace-nowrap font-display text-lg font-bold">Kero IA</span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button asChild variant="outline" size="sm" aria-label="Webs publicadas" title="Webs publicadas"><Link to="/community"><Globe className="h-4 w-4" /><span className="hidden sm:inline">Webs publicadas</span></Link></Button>
           <Button variant="secondary" size="sm" onClick={() => setShowChef(true)} aria-label="Abrir Kero Chef" className="border border-muted-foreground/10 bg-muted text-muted-foreground hover:bg-muted/80">
             <ChefHat className="h-4 w-4" /> Chef
           </Button>
@@ -961,25 +946,6 @@ El icono azul adjunta archivos HTML de hasta 15 MB. Puedes enviar más archivos 
           />
         </section>
       </div>
-      <Link
-        to="/community"
-        aria-label="Mover o abrir webs publicados"
-        title="Arrastra para mover · Toca para abrir webs publicados"
-        onPointerDown={startCommunityDrag}
-        onPointerMove={moveCommunityButton}
-        onPointerUp={endCommunityDrag}
-        onPointerCancel={endCommunityDrag}
-        onClick={(event) => {
-          if (suppressCommunityClick.current) {
-            event.preventDefault();
-            suppressCommunityClick.current = false;
-          }
-        }}
-        style={{ top: communityPosition.top, right: communityPosition.right, touchAction: "none" }}
-        className="fixed z-30 flex h-12 w-12 cursor-grab items-center justify-center rounded-full bg-blue-600 text-white shadow-lg ring-1 ring-white/20 transition hover:bg-blue-700 active:cursor-grabbing"
-      >
-        <Globe className="h-5 w-5" />
-      </Link>
     </div>
   );
 }
@@ -987,7 +953,7 @@ El icono azul adjunta archivos HTML de hasta 15 MB. Puedes enviar más archivos 
 function VoiceInputButton({ disabled, onError }: { disabled?: boolean; onError: (message: string) => void }) {
   const { textInput } = usePromptInputController();
   const [listening, setListening] = useState(false);
-  const recognitionRef = useRef<{ start: () => void; stop: () => void; abort: () => void; onresult: ((event: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null; onerror: ((event: { error: string }) => void) | null; onend: (() => void) | null } | null>(null);
+  const recognitionRef = useRef<{ lang: string; continuous: boolean; start: () => void; stop: () => void; abort: () => void; onresult: ((event: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null; onerror: ((event: { error: string }) => void) | null; onend: (() => void) | null } | null>(null);
 
   useEffect(() => () => {
     recognitionRef.current?.abort();
@@ -1041,9 +1007,9 @@ function VoiceInputButton({ disabled, onError }: { disabled?: boolean; onError: 
       disabled={disabled}
       aria-label={listening ? "Detener dictado por voz" : "Dictar mensaje por voz"}
       title={listening ? "Detener dictado" : "Hablar con el micrófono"}
-      className={listening ? "bg-blue-600 text-white hover:bg-blue-700" : ""}
+      className={listening ? "bg-primary text-primary-foreground hover:bg-primary/90" : ""}
     >
-      <Mic className={cn("h-4 w-4", listening ? "text-white" : "text-primary")} />
+      <Mic className={cn("h-4 w-4", listening ? "text-primary-foreground" : "text-primary")} />
     </PromptInputButton>
   );
 }
@@ -1051,28 +1017,28 @@ function VoiceInputButton({ disabled, onError }: { disabled?: boolean; onError: 
 function AttachButton({ disabled }: { disabled?: boolean }) {
     const { openFileDialog } = usePromptInputAttachments();
   return (
-    <PromptInputButton type="button" onClick={openFileDialog} disabled={disabled} aria-label="Adjuntar icono">
-      <Coins className="h-4 w-4" />
+    <PromptInputButton type="button" onClick={openFileDialog} disabled={disabled} aria-label="Adjuntar icono" title="Adjuntar imagen">
+      <Plus className="h-4 w-4" />
     </PromptInputButton>
   );
 }
 
 function AttachmentPreview() {
-  const { files, removeFile } = usePromptInputAttachments();
+  const { files, remove } = usePromptInputAttachments();
   const file = files[0];
   if (!file) return null;
   return (
     <PromptInputHeader>
       <div className="flex items-center gap-2 rounded-md border bg-background/80 p-1.5 text-xs">
         {file.url ? (
-          <img src={file.url} alt={file.name ?? "Adjunto"} className="h-10 w-10 rounded object-cover" />
+          <img src={file.url} alt={file.filename ?? "Adjunto"} className="h-10 w-10 rounded object-cover" />
         ) : (
           <div className="h-10 w-10 rounded bg-muted" />
         )}
-        <span className="max-w-[160px] truncate text-muted-foreground">{file.name ?? "icono"}</span>
+        <span className="max-w-[160px] truncate text-muted-foreground">{file.filename ?? "icono"}</span>
         <button
           type="button"
-          onClick={() => removeFile(file.id)}
+          onClick={() => remove(file.id)}
           className="ml-auto rounded p-1 hover:bg-muted"
           aria-label="Quitar icono"
         >

@@ -43,6 +43,7 @@ const subjects: Array<{ match: RegExp; title: string; emoji: string; art: string
 ];
 
 export function isIllustrationRequest(prompt: string): boolean {
+  if (/\b(web|website|sitio|página|pagina)\b/i.test(prompt)) return false;
   const asksForImage = /\b(imagen|ilustraci[oó]n|dibujo|dibujar|dibuja|p[oó]ster|sticker)\b/i.test(prompt);
   const asksToCreate = /\b(haz|hacer|crea|crear|genera|generar|dibuja|diseña|quiero)\b/i.test(prompt);
   return asksForImage && asksToCreate;
@@ -76,11 +77,33 @@ export function editKeroIllustration(current: KeroIllustration, prompt: string):
   return { title: current.title + " (editado)", dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` };
 }
 
-export function createKeroIllustration(prompt: string): KeroIllustration {
-  const subject = subjects.find((item) => item.match.test(prompt));
-  const title = subject?.title ?? "Ilustración";
-  const emoji = subject?.emoji ?? "🎨";
-  const art = subject?.art ?? `<circle cx="360" cy="210" r="120" fill="#bfdbfe"/><text x="360" y="270" font-size="180" text-anchor="middle" font-family="sans-serif">${emoji}</text>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480" viewBox="0 0 720 480"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eff6ff"/><stop offset="1" stop-color="#dbeafe"/></linearGradient></defs><rect width="720" height="480" rx="34" fill="url(#bg)"/><circle cx="90" cy="75" r="26" fill="#fff" opacity=".75"/><circle cx="625" cy="105" r="18" fill="#fff" opacity=".7"/><path d="M0 390 Q180 340 360 390 T720 390 V480 H0Z" fill="#bbf7d0"/>${art}<text x="360" y="445" font-size="25" font-weight="700" text-anchor="middle" fill="#334155" font-family="Arial,sans-serif">${title}</text></svg>`;
-  return { title, dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` };
+const scenes: Array<{ match: RegExp; title: string; art: string }> = [
+  { match: /caf[eé]|taza|coffee/i, title: "Taza de café", art: '<ellipse cx="360" cy="340" rx="145" ry="24" fill="#cbd5e1"/><path d="M455 175h25a50 50 0 0 1 0 100h-25" fill="none" stroke="#5c7ba2" stroke-width="20"/><path d="M245 165h215v125q0 60-105 60t-110-60z" fill="#f8fafc" stroke="#5c7ba2" stroke-width="8"/><ellipse cx="352" cy="166" rx="106" ry="28" fill="#623e2d"/><path d="M305 125q-25-20 0-45m55 45q-25-20 0-45m55 45q-25-20 0-45" stroke="#94a3b8" stroke-width="7" fill="none" stroke-linecap="round"/>' },
+  { match: /monta[ñn]a|paisaje|mountain/i, title: "Montañas", art: '<path d="M90 375 275 90 460 375Z" fill="#64748b"/><path d="m220 174 55-84 60 92-55-24Z" fill="#f8fafc"/><path d="M300 375 480 145 640 375Z" fill="#3f8b7e"/><path d="m435 203 45-58 44 65-46-16Z" fill="#f8fafc"/><path d="M70 375q290-35 580 0" stroke="#328c7d" stroke-width="14" fill="none"/>' },
+  { match: /casa|house/i, title: "Casa", art: '<path d="M230 210h260v175H230Z" fill="#f8fafc" stroke="#64748b" stroke-width="7"/><path d="m200 210 160-125 160 125Z" fill="#e7656c"/><path d="M320 275h75v110h-75Z" fill="#437fba"/><path d="M255 245h45v55h-45Zm165 0h45v55h-45Z" fill="#87c9dc" stroke="#437fba" stroke-width="5"/>' },
+  { match: /robot/i, title: "Robot", art: '<rect x="285" y="220" width="150" height="115" rx="18" fill="#6f9faf"/><rect x="265" y="95" width="190" height="140" rx="28" fill="#b8d9dd" stroke="#447182" stroke-width="7"/><path d="M360 95V65m-110 190-30 55m250-55 30 55m-170 25v40m60-40v40" stroke="#447182" stroke-width="18" stroke-linecap="round"/><circle cx="320" cy="150" r="14" fill="#28495e"/><circle cx="400" cy="150" r="14" fill="#28495e"/><path d="M315 195h90" stroke="#447182" stroke-width="8"/><circle cx="360" cy="55" r="12" fill="#e7656c"/>' },
+];
+
+/** Pure local vector composition: supported subject, requested scenery, palette and details. */
+export function createKeroIllustration(prompt: string): KeroIllustration | null {
+  const subject = [...subjects, ...scenes].find((item) => item.match.test(prompt));
+  if (!subject) return null;
+  const night = /noche|nocturn|oscuro|night/i.test(prompt);
+  const sea = /mar|playa|oc[eé]ano|sea/i.test(prompt);
+  const simple = /simple|minimal|sin fondo|blanco/i.test(prompt);
+  const sky = simple ? "#ffffff" : night ? "#192f47" : "#e6f1f4";
+  const ground = sea ? "#80c6d3" : night ? "#38716d" : "#c3ded3";
+  let art = subject.art;
+  const requestedColor = /rojo|roja/i.test(prompt) ? "#d85d65" : /azul/i.test(prompt) ? "#4c88c4" : /verde/i.test(prompt) ? "#499780" : null;
+  if (requestedColor) art = art.replace(/#(?:c98b52|d99a5c|94a3b8|a8b4c5|38bdf8|0ea5e9|fbbf24|22c55e|f8fafc|b8d9dd|6f9faf)/gi, requestedColor);
+  const skyDetails = simple ? "" : night
+    ? '<circle cx="580" cy="75" r="30" fill="#f5edbe"/><path d="m90 70 0 10m-5-5h10m75 20v10m-5-5h10m350 25v10m-5-5h10" stroke="#f5edbe" stroke-width="3"/>'
+    : '<circle cx="585" cy="80" r="32" fill="#ebc873"/><path d="M55 85h95m-55-15h70" stroke="#fff" stroke-width="18" stroke-linecap="round"/>';
+  const landscape = simple ? "" : `<path d="M0 390Q180 355 360 390T720 390V480H0Z" fill="${ground}"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="2160" height="1440" viewBox="0 0 720 480"><rect width="720" height="480" fill="${sky}"/>${skyDetails}${landscape}${art}</svg>`;
+  let illustration = { title: subject.title, dataUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}` };
+  for (const detail of ["sombrero", "gafas", "huesos"]) {
+    if (prompt.toLowerCase().includes(detail)) illustration = editKeroIllustration(illustration, detail) ?? illustration;
+  }
+  return illustration;
 }

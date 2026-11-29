@@ -67,10 +67,10 @@ async function searchDuckDuckGoInstant(prompt: string): Promise<GroundedWebResul
     };
     const candidates: Array<{ uri?: string; title?: string }> = [];
     if (data.AbstractURL) candidates.push({ uri: data.AbstractURL, title: data.AbstractSource || data.Heading || "Resumen de DuckDuckGo" });
-    for (const item of data.Results ?? []) candidates.push({ uri: item.FirstURL, title: item.Text });
+    for (const item of data.Results ?? []) candidates.push({ ...(item.FirstURL ? { uri: item.FirstURL } : {}), ...(item.Text ? { title: item.Text } : {}) });
     for (const item of data.RelatedTopics ?? []) {
-      if (item.FirstURL) candidates.push({ uri: item.FirstURL, title: item.Text });
-      for (const nested of item.Topics ?? []) candidates.push({ uri: nested.FirstURL, title: nested.Text });
+      if (item.FirstURL) candidates.push({ ...(item.FirstURL ? { uri: item.FirstURL } : {}), ...(item.Text ? { title: item.Text } : {}) });
+      for (const nested of item.Topics ?? []) candidates.push({ ...(nested.FirstURL ? { uri: nested.FirstURL } : {}), ...(nested.Text ? { title: nested.Text } : {}) });
     }
     const seen = new Set<string>();
     const sources = candidates

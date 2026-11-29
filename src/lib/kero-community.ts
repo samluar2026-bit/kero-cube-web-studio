@@ -51,7 +51,7 @@ export async function publishCommunitySite(input:{files:KeroFile[];title:string;
   const session=await ensureCommunitySession();
   const title=input.title.trim().slice(0,80)||"Web creada con Kero";
   const slug=`${title.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,36)||"web"}-${crypto.randomUUID().slice(0,8)}`;
-  const html=buildPreviewDoc(input.files,{iconDataUrl:input.iconDataUrl,secrets:{}});
+  const html=buildPreviewDoc(input.files,{...(input.iconDataUrl ? {iconDataUrl:input.iconDataUrl} : {}),secrets:{}});
   if(!html) throw new Error("No encontré un archivo HTML principal para publicar.");
   if(new Blob([html]).size>15*1024*1024) throw new Error("La web supera el límite de 15 MB.");
   const path=`${session.user.id}/${slug}/index.html`;
