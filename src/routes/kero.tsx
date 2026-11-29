@@ -956,7 +956,7 @@ function KeroStudio() {
             </PromptInputProvider>
             {composerError && <p className="mt-2 text-xs text-destructive">{composerError}</p>}
             <p className="mt-2 text-center text-[11px] text-muted-foreground">
-El icono azul adjunta archivos HTML de hasta 15 MB. Puedes enviar más archivos en mensajes posteriores; las imágenes siguen usando el otro botón.
+Usa el botón + para adjuntar una imagen y preguntarle a Qwen Vision qué aparece. El botón azul adjunta archivos HTML.
             </p>
           </div>
         </section>
@@ -1046,7 +1046,7 @@ function VoiceInputButton({ disabled, onError }: { disabled?: boolean; onError: 
 function AttachButton({ disabled }: { disabled?: boolean }) {
     const { openFileDialog } = usePromptInputAttachments();
   return (
-    <PromptInputButton type="button" onClick={openFileDialog} disabled={disabled} aria-label="Adjuntar icono" title="Adjuntar imagen">
+    <PromptInputButton type="button" onClick={openFileDialog} disabled={disabled} aria-label="Adjuntar imagen" title="Adjuntar imagen para analizar con Qwen Vision">
       <Plus className="h-4 w-4" />
     </PromptInputButton>
   );
