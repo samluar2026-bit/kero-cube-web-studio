@@ -97,12 +97,9 @@ export function PreviewPanel({
 
       {!doc ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
-          <KeroLogo className={cn("h-20 w-20", building && "animate-pulse")} />
-          <p className="font-display text-lg font-bold">
-            {building ? "Kero está preparando tu web…" : "Aquí verás tu web"}
-          </p>
+          <p className="font-display text-lg font-bold">Aquí verás tu web</p>
           <p className="max-w-xs text-sm text-muted-foreground">
-            Pídele a Kero una web en el chat y la vista previa aparecerá en este lado.
+            La vista previa aparecerá aquí cuando haya archivos web disponibles.
           </p>
         </div>
       ) : view === "preview" ? (
