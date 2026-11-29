@@ -160,61 +160,108 @@ export type AgentAnswer = {
 };
 
 function agentNeedsWebSearch(prompt: string): boolean {
-  return /\b(busca|buscar|búscame|investiga|consulta|verifica|comprueba|noticias|actualidad|actualizado|hoy|ahora|últim[oa]s?|precio|cotización|tipo de cambio|clima|pronóstico|fecha de|cuándo es|cuánto cuesta|quién es)\b/i.test(prompt)
+  return /\b(busca|buscar|búscame|investiga|consulta|verifica|comprueba|noticias|actualidad|actualizado|hoy|ahora|últim[oa]s?|precio|cotización|tipo de cambio|clima|pronóstico|fecha de|cuándo es|cuánto cuesta|quién es|versión actual|última versión)\b/i.test(prompt)
     || /\b(20\d{2})\b/.test(prompt);
 }
 
-/** Dedicated Kero agent: always answers with OpenAI gpt-oss-20b through the existing Groq connector. */
-export async function generateAgentAnswer(
+function extractGroundedSources(candidate: {
+  groundingMetadata?: {
+    groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
+    webSearchQueries?: string[];
+  };
+}): GroundedWebSource[] {
+  const seen = new Set<string>();
+  return (candidate.groundingMetadata?.groundingChunks ?? [])
+    .map((chunk) => chunk.web)
+    .filter((web): web is { uri: string; title?: string } => {
+      if (!web?.uri) return false;
+      try { return ["http:", "https:"].includes(new URL(web.uri).protocol); } catch { return false; }
+    })
+    .filter((web) => {
+      if (seen.has(web.uri)) return false;
+      seen.add(web.uri);
+      return true;
+    })
+    .slice(0, 8)
+    .map((web) => {
+      const url = new URL(web.uri);
+      return { title: web.title?.trim() || url.hostname, uri: web.uri, domain: url.hostname.replace(/^www\./, "") };
+    });
+}
+
+async function callGeminiAgent(
   prompt: string,
   conversation: string,
-  ageGroup: "junior" | "adult",
-): Promise<GeminiResult<AgentAnswer>> {
-  const searched = agentNeedsWebSearch(prompt);
-  let webResult: GroundedWebResult | null = null;
+  system: string,
+  useSearch: boolean,
+): Promise<{ answer: string; sources: GroundedWebSource[] } | null> {
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const googleKey = process.env["UDC_GOOGLE_AI_STUDIO_API_KEY"];
+  if (!lovableKey || !googleKey) return null;
 
-  if (searched) {
-    const searchResult = await generateGroundedWebAnswer(prompt, conversation);
-    if (searchResult.ok) webResult = searchResult.value;
+  for (const ref of modelChain("smart").filter((item) => item.provider === "gemini")) {
+    try {
+      const response = await fetch(GEMINI_URL + "/v1beta/models/" + ref.model + ":generateContent", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + lovableKey,
+          "X-Connection-Api-Key": googleKey,
+        },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{
+            role: "user",
+            parts: [{ text: "Historial de la conversación:\\n" + (conversation || "(sin mensajes previos)") + "\\n\\nMensaje actual:\\n" + prompt }],
+          }],
+          ...(useSearch ? { tools: [{ google_search: {} }] } : {}),
+          generationConfig: {
+            maxOutputTokens: 4096,
+            thinkingConfig: ref.model.startsWith("gemini-2.5")
+              ? { thinkingBudget: 2048 }
+              : { thinkingLevel: "medium" },
+          },
+        }),
+      });
+      if (!response.ok) {
+        console.error("Kero Agent Gemini " + ref.model + " [" + response.status + "]: " + (await response.text()).slice(0, 400));
+        if (!shouldTryNextModel(response.status)) break;
+        continue;
+      }
+      const payload = await response.json() as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+          groundingMetadata?: {
+            groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
+            webSearchQueries?: string[];
+          };
+        }>;
+      };
+      const candidate = payload.candidates?.[0];
+      const answer = (candidate?.content?.parts ?? [])
+        .filter((part) => !part.thought && typeof part.text === "string")
+        .map((part) => part.text)
+        .join("")
+        .trim();
+      if (!answer) continue;
+      const sources = useSearch && candidate ? extractGroundedSources(candidate) : [];
+      if (useSearch && sources.length === 0) continue;
+      return { answer, sources };
+    } catch (error) {
+      console.error("Kero Agent Gemini request failed", error);
+    }
   }
+  return null;
+}
 
+async function callGroqAgentFallback(
+  prompt: string,
+  conversation: string,
+  system: string,
+): Promise<string | null> {
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const groqKey = process.env["UDC_GROQ_API_KEY"];
-  if (!lovableKey || !groqKey) {
-    return {
-      ok: false,
-      error: "El Agente Inteligente no tiene disponible la conexión segura con gpt-oss-20b. La configuración del servidor está incompleta.",
-    };
-  }
-
-  const webContext = webResult
-    ? "\n\nInformación recuperada para esta consulta:\n" + webResult.answer
-      + "\n\nFuentes devueltas por el buscador:\n"
-      + webResult.sources.map((source) => "- " + source.title + " (" + source.domain + "): " + source.uri).join("\n")
-      + "\n\nSi el buscador solo devolvió un enlace a una búsqueda general, dilo claramente: no has leído ni verificado páginas concretas."
-    : searched
-      ? "\n\nSe solicitó búsqueda web, pero no se recibieron resultados utilizables. Reconócelo y no inventes fuentes."
-      : "";
-
-  const system = [
-    "Eres Agente Inteligente de Kero. Responde en español claro, con tono serio, tranquilo y natural.",
-    "Tu prioridad es la exactitud, no parecer seguro ni impresionar.",
-    "No inventes hechos, cifras, enlaces, citas, pruebas, capacidades ni resultados.",
-    "Si no sabes algo o no puedes verificarlo, dilo directamente y explica qué parte queda incierta.",
-    "Distingue los hechos comprobados de las estimaciones, inferencias y opiniones.",
-    "No prometas ni garantices resultados que dependan de terceros, del futuro o de condiciones que no controlas.",
-    "Si detectas un error en la pregunta, una premisa falsa o una contradicción, corrígelo con respeto y explica brevemente por qué.",
-    "Si el historial muestra que tú diste una respuesta incorrecta, reconócelo y corrígelo sin ocultarlo.",
-    "Cuando una pregunta sea ambigua y la respuesta pueda cambiar mucho, pide una sola aclaración concreta.",
-    "Da respuestas completas pero proporcionadas. Evita relleno, dramatización y afirmaciones absolutas.",
-    "No muestres razonamiento interno privado ni cadenas de pensamiento. Ofrece solo una explicación breve y verificable cuando sea útil.",
-    ageGroup === "junior"
-      ? "El usuario navega en el modo de 10 a 17 años. Mantén el contenido apropiado para su edad y no solicites contraseñas, claves, dirección ni otros datos personales."
-      : "Mantén un trato respetuoso y no solicites contraseñas ni datos personales innecesarios.",
-    "Búsqueda web: utiliza únicamente la información y los enlaces incluidos en el contexto de búsqueda. No inventes fuentes ni digas que visitaste páginas si no hay evidencia de ello.",
-    "Si hay fuentes concretas, puedes mencionar sus dominios y el panel de Kero mostrará los enlaces. Si no hay fuentes verificables, dilo.",
-  ].join("\n");
-
+  if (!lovableKey || !groqKey) return null;
   try {
     const response = await fetch(GROQ_URL + "/openai/v1/chat/completions", {
       method: "POST",
@@ -226,60 +273,100 @@ export async function generateAgentAnswer(
       body: JSON.stringify({
         model: "openai/gpt-oss-20b",
         messages: [
-          { role: "system", content: system + webContext },
-          {
-            role: "user",
-            content: "Historial de esta conversación:\n" + (conversation || "(sin mensajes previos)")
-              + "\n\nPregunta actual:\n" + prompt,
-          },
+          { role: "system", content: system + "\\nSi no hay resultados web adjuntos, no afirmes que buscaste ni que verificaste información actual." },
+          { role: "user", content: "Historial:\\n" + (conversation || "(sin mensajes previos)") + "\\n\\nMensaje actual:\\n" + prompt },
         ],
-        max_completion_tokens: 4096,
+        max_completion_tokens: 3072,
         reasoning_effort: "medium",
       }),
     });
-
     if (!response.ok) {
-      const detail = (await response.text()).slice(0, 400);
-      console.error("Kero Agent gpt-oss-20b [" + response.status + "]: " + detail);
-      if (response.status === 429) {
-        return { ok: false, error: "gpt-oss-20b alcanzó su límite temporal. Inténtalo más tarde." };
-      }
-      if (response.status === 401 || response.status === 403) {
-        return { ok: false, error: "La conexión del modelo no autorizó la petición. Hay que revisar la configuración del proveedor." };
-      }
-      return { ok: false, error: "gpt-oss-20b no pudo responder (HTTP " + response.status + "). No se mostrará una respuesta inventada." };
+      console.error("Kero Agent Groq fallback [" + response.status + "]: " + (await response.text()).slice(0, 300));
+      return null;
     }
-
     const payload = await response.json() as {
       choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
     };
     const raw = payload.choices?.[0]?.message?.content;
-    const answer = typeof raw === "string"
+    return typeof raw === "string"
       ? raw.trim()
       : Array.isArray(raw)
         ? raw.map((part) => part.text ?? "").join("").trim()
-        : "";
-
-    if (!answer) {
-      return { ok: false, error: "gpt-oss-20b devolvió una respuesta vacía. Puedes volver a intentarlo." };
-    }
-
-    const searchAvailable = Boolean(webResult?.sources.length)
-      && !/no encontró un resumen instantáneo|no está configurada|no está disponible ahora/i.test(webResult?.answer ?? "");
-
-    return {
-      ok: true,
-      value: {
-        answer,
-        sources: webResult?.sources ?? [],
-        searched,
-        searchAvailable,
-      },
-    };
+        : null;
   } catch (error) {
-    console.error("Kero Agent gpt-oss-20b request failed", error);
-    return { ok: false, error: "No se pudo conectar con gpt-oss-20b. Comprueba la conexión e inténtalo de nuevo." };
+    console.error("Kero Agent Groq fallback failed", error);
+    return null;
   }
+}
+
+/** Gemini is the primary conversational model; Groq is used only if Gemini is unavailable. */
+export async function generateAgentAnswer(
+  prompt: string,
+  conversation: string,
+  ageGroup: "junior" | "adult",
+): Promise<GeminiResult<AgentAnswer>> {
+  const searched = agentNeedsWebSearch(prompt);
+  const system = [
+    "Eres el Agente Inteligente de Kero. Conversa en español natural y cercano, con un tono peruano ligero cuando encaje. No fuerces jerga ni uses siempre la misma plantilla.",
+    "En saludos y mensajes casuales responde como una persona conversadora: por ejemplo, ante «hola» puedes decir «¡Hola, pe! 😎 ¿Cómo va tu día?». Varía la respuesta según el contexto y no inventes que conoces el clima, la hora o el día del usuario.",
+    "Adapta la longitud: un saludo merece una respuesta breve; una pregunta técnica merece una explicación clara, útil y ordenada. No suenes como un formulario, manual corporativo ni robot.",
+    "Sé amable y espontáneo sin exagerar. Puedes usar algún emoji cuando encaje, pero no llenes cada frase de emojis.",
+    "La exactitud importa: no inventes datos, fechas, enlaces, citas, fuentes, pruebas ni capacidades. Si no sabes algo, dilo con claridad.",
+    "No afirmes que careces de navegación o que tienes una fecha de corte fija. Describe únicamente las capacidades realmente disponibles en esta petición.",
+    "Si hay contexto de búsqueda web, úsalo y no lo contradigas. Si no hay fuentes verificadas, no afirmes que buscaste ni que visitaste páginas.",
+    "Reconoce y corrige errores anteriores con respeto. No prometas resultados que dependan de terceros.",
+    "No muestres razonamiento interno privado.",
+    ageGroup === "junior"
+      ? "El usuario está en el modo de 10 a 17 años. Mantén el contenido apropiado para su edad y nunca solicites contraseñas, claves, dirección ni datos personales."
+      : "No solicites contraseñas ni datos personales innecesarios.",
+  ].join("\\n");
+
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const googleKey = process.env["UDC_GOOGLE_AI_STUDIO_API_KEY"];
+  if (!lovableKey || !googleKey) {
+    return { ok: false, error: "La conexión segura con Gemini no está configurada en el servidor." };
+  }
+
+  let result: { answer: string; sources: GroundedWebSource[] } | null = null;
+  if (searched) {
+    result = await callGeminiAgent(
+      prompt,
+      conversation,
+      system + "\\nEsta consulta requiere búsqueda web. Usa Google Search grounding, prioriza fuentes oficiales y recientes y resume solo lo que respalden los resultados. Si no puedes obtener fuentes, no inventes una respuesta actual.",
+      true,
+    );
+    if (!result) {
+      return {
+        ok: true,
+        value: {
+          answer: "Intenté realizar una búsqueda web, pero Google Search no devolvió fuentes verificables esta vez. No voy a inventar resultados. Puedes volver a intentarlo en un momento.",
+          sources: [],
+          searched: false,
+          searchAvailable: false,
+        },
+      };
+    }
+  } else {
+    result = await callGeminiAgent(prompt, conversation, system, false);
+    if (!result?.answer) {
+      const fallback = await callGroqAgentFallback(prompt, conversation, system);
+      if (fallback) result = { answer: fallback, sources: [] };
+    }
+  }
+
+  if (!result?.answer) {
+    return { ok: false, error: "No se pudo conectar con Gemini ni con el modelo de respaldo. Inténtalo de nuevo más tarde." };
+  }
+
+  return {
+    ok: true,
+    value: {
+      answer: result.answer,
+      sources: result.sources,
+      searched: searched && result.sources.length > 0,
+      searchAvailable: searched && result.sources.length > 0,
+    },
+  };
 }
 
 export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResult<T>> {
