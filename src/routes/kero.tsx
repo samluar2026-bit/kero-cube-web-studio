@@ -118,8 +118,8 @@ function requestsWebSearch(prompt: string): boolean {
 }
 
 function asksAboutAttachedImage(prompt: string): boolean {
-  return /\\b(qué|que)\\s+(ves|hay|aparece|sale|se ve|contiene)|\\b(describe|analiza|examina|lee|identifica|reconoce)\\b[\\s\\S]{0,50}\\b(imagen|foto|fotografía|captura|archivo|aquí|esto|esta)\\b|\\b(imagen|foto|fotografía|captura)\\b[\\s\\S]{0,50}\\b(qué|que)\\b/i.test(prompt)
-    || /^\\s*(qué|que)\\s+(es|hay)\\s+(esto|aquí)\\??\\s*$/i.test(prompt);
+  return /\b(qué|que)\s+(ves|hay|aparece|sale|se ve|contiene)|\b(describe|analiza|examina|lee|identifica|reconoce)\b[\s\S]{0,50}\b(imagen|foto|fotografía|captura|archivo|aquí|esto|esta)\b|\b(imagen|foto|fotografía|captura)\b[\s\S]{0,50}\b(qué|que)\b/i.test(prompt)
+    || /^\s*(qué|que)\s+(es|hay)\s+(esto|aquí)\??\s*$/i.test(prompt);
 }
 
 function requestedBuildTimerSeconds(prompt: string): number | null {
