@@ -100,7 +100,38 @@ function KeroStreamingResponse({ text }: { text: string }) {
 
   return (
     <div className={!complete ? "kero-response-shimmer" : undefined}>
-      <MessageResponse className="kero-markdown-response">{text.slice(0, visibleCount)}</MessageResponse>
+      <MessageResponse
+        className="kero-markdown-response"
+        components={{
+          th: ({ children, ...props }) => (
+            <th
+              {...props}
+              style={{
+                ...props.style,
+                color: "#2563eb",
+                WebkitTextFillColor: "#2563eb",
+                fontWeight: 700,
+              }}
+            >
+              {children}
+            </th>
+          ),
+          td: ({ children, ...props }) => (
+            <td
+              {...props}
+              style={{
+                ...props.style,
+                color: "#2563eb",
+                WebkitTextFillColor: "#2563eb",
+              }}
+            >
+              {children}
+            </td>
+          ),
+        }}
+      >
+        {text.slice(0, visibleCount)}
+      </MessageResponse>
     </div>
   );
 }
