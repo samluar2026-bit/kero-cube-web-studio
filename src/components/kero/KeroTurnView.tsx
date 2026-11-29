@@ -304,23 +304,31 @@ export function KeroTurnView({
 
         {turn.illustration && <IllustrationView illustration={turn.illustration} />}
 
-        {status === "done" && previewDoc && (
+        {plan && (
           <section className="w-full min-w-0 space-y-2 rounded-xl border bg-card p-3 shadow-card">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-semibold">Vista previa de tu web</p>
-                <p className="text-xs text-muted-foreground">Así se ve la página que Kero creó</p>
+                <p className="text-xs text-muted-foreground">
+                  {previewDoc ? "La miniatura permanece aquí mientras trabajas en tu web." : "La miniatura se mostrará aquí mientras Kero prepara los archivos."}
+                </p>
               </div>
               <span className="shrink-0 rounded-md bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary">Web real</span>
             </div>
             <div className="aspect-video w-full overflow-hidden rounded-lg border bg-background">
-              <iframe
-                title={`Miniatura de ${plan?.name ?? "tu web"}`}
-                srcDoc={previewDoc}
-                sandbox="allow-scripts allow-forms allow-popups allow-modals"
-                loading="lazy"
-                className="h-full w-full bg-white"
-              />
+              {previewDoc ? (
+                <iframe
+                  title={`Miniatura de ${plan.name}`}
+                  srcDoc={previewDoc}
+                  sandbox="allow-scripts allow-forms allow-popups allow-modals"
+                  loading="lazy"
+                  className="h-full w-full bg-white"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center bg-muted/30 px-4 text-center text-sm text-muted-foreground">
+                  Kero está preparando la vista previa…
+                </div>
+              )}
             </div>
           </section>
         )}
