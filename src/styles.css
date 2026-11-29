@@ -531,3 +531,91 @@
 @media (prefers-reduced-motion: reduce) {
   .agent-chat-messages > div { animation: none; }
 }
+
+
+/* Kero Canvas: compact build indicator, recurring white shine and a soft response glow. */
+@keyframes kero-canvas-shine {
+  0% { transform: translateX(-155%) skewX(-18deg); opacity: 0; }
+  12% { opacity: 0.9; }
+  52% { opacity: 0.72; }
+  72%, 100% { transform: translateX(175%) skewX(-18deg); opacity: 0; }
+}
+@keyframes kero-canvas-aura {
+  0%, 100% { box-shadow: 0 0 0 1px oklch(0.65 0.16 255 / 12%), 0 3px 14px oklch(0.65 0.16 255 / 9%); }
+  50% { box-shadow: 0 0 0 1px oklch(0.7 0.16 255 / 24%), 0 4px 20px oklch(0.7 0.16 255 / 18%); }
+}
+@keyframes kero-canvas-dot {
+  0%, 70%, 100% { opacity: 0.28; transform: translateY(0); }
+  35% { opacity: 1; transform: translateY(-2px); }
+}
+.kero-canvas-status {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid oklch(0.68 0.15 255 / 22%);
+  border-radius: 0.85rem;
+  background: color-mix(in oklab, var(--card) 94%, oklch(0.72 0.14 255 / 6%));
+  animation: kero-canvas-aura 2.2s ease-in-out infinite;
+}
+.kero-canvas-mark {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  background: oklch(0.97 0.025 255);
+}
+.kero-canvas-mark::after {
+  position: absolute;
+  inset: -20% auto -20% -55%;
+  width: 38%;
+  content: "";
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, oklch(1 0 0 / 92%), transparent);
+  filter: blur(2px);
+  animation: kero-canvas-shine 1.35s ease-in-out infinite;
+}
+.kero-canvas-image-badge {
+  position: absolute;
+  top: 0.12rem;
+  right: 0.08rem;
+  z-index: 1;
+  display: grid;
+  width: 1.15rem;
+  height: 1.15rem;
+  place-items: center;
+  border: 1px solid oklch(1 0 0 / 88%);
+  border-radius: 0.38rem;
+  background: oklch(0.99 0.008 250);
+  color: oklch(0.48 0.19 258);
+  box-shadow: 0 1px 5px oklch(0.3 0.08 260 / 22%);
+}
+.kero-canvas-dots {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.22rem;
+}
+.kero-canvas-dots i {
+  width: 0.28rem;
+  height: 0.28rem;
+  border-radius: 999px;
+  background: var(--primary);
+  animation: kero-canvas-dot 0.95s ease-in-out infinite;
+}
+.kero-canvas-dots i:nth-child(2) { animation-delay: 0.14s; }
+.kero-canvas-dots i:nth-child(3) { animation-delay: 0.28s; }
+.kero-response-lit {
+  text-shadow: 0 0 0.55rem oklch(0.78 0.12 255 / 32%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kero-canvas-status { animation: none; }
+  .kero-canvas-mark::after, .kero-canvas-dots i { animation: none; }
+}
