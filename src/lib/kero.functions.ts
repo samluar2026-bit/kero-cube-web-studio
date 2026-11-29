@@ -171,8 +171,10 @@ ${data.htmlContent ? `Contenido del archivo HTML adjunto (analízalo como texto;
 
     const result = await generateJson<KeroPlan>({
       kind: "smart",
-      thinkingLevel: "high",
-      maxOutputTokens: 8192,
+      // Planning should be decisive; high-reasoning mode made this stage
+      // disproportionately slow for a compact, fixed JSON plan.
+      thinkingLevel: "medium",
+      maxOutputTokens: 4096,
       system: `${KERO_IDENTITY}
 
 Tu tarea ahora: pensar bien la petición y crear el plan de la web. Interpreta con precisión lo que el usuario quiere y convierte sus requisitos explícitos en secciones y funciones concretas; no omitas detalles importantes ni inventes un diseño distinto.
@@ -260,7 +262,9 @@ export const keroBuild = createServerFn({ method: "POST" })
     const result = await generateJson<KeroBuild>({
       kind: "smart",
       thinkingLevel: "minimal",
-      maxOutputTokens: data.complex ? 48000 : 24000,
+      // Bound generation time and avoid requesting huge outputs that often
+      // get truncated or time out at the provider gateway.
+      maxOutputTokens: data.complex ? 16000 : 10000,
       system: `${KERO_IDENTITY}
 
 Tu tarea ahora: escribir los archivos de la web siguiendo el plan y la petición original del usuario. La petición original tiene prioridad sobre decisiones de diseño genéricas: implementa los elementos, textos, colores, distribución e interacciones que el usuario haya pedido, sin reemplazarlos por una plantilla distinta.
