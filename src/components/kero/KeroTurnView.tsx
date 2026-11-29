@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, CircleX, ExternalLink, FileCode2, RotateCcw, Timer } from "lucide-react";
+import { AlertTriangle, Check, CircleX, ExternalLink, FileCode2, RotateCcw, Timer, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
@@ -161,6 +161,25 @@ export function KeroTurnView({
     [turn.files],
   );
   const [now, setNow] = useState(Date.now());
+  const [feedback, setFeedback] = useState<"like" | "dislike" | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const saved = window.localStorage.getItem(`kero-feedback:${turn.id}`);
+      return saved === "like" || saved === "dislike" ? saved : null;
+    } catch {
+      return null;
+    }
+  });
+  function chooseFeedback(value: "like" | "dislike") {
+    const next = feedback === value ? null : value;
+    setFeedback(next);
+    try {
+      if (next) window.localStorage.setItem(`kero-feedback:${turn.id}`, next);
+      else window.localStorage.removeItem(`kero-feedback:${turn.id}`);
+    } catch {
+      // Feedback remains active for this view even if browser storage is unavailable.
+    }
+  }
   useEffect(() => {
     if (status !== "react" && (status !== "waiting" || !turn.timerStartedAt)) return;
     const interval = window.setInterval(() => setNow(Date.now()), 250);
@@ -209,6 +228,30 @@ export function KeroTurnView({
           <KeroWorking label="Kero está escribiendo…" />
         ) : (
           turn.reply && <KeroStreamingResponse text={turn.reply} />
+        )}
+        {turn.reply && (
+          <div className="flex items-center gap-2 pl-8 pt-1" aria-label="Valorar respuesta de Kero">
+            <button
+              type="button"
+              onClick={() => chooseFeedback("like")}
+              aria-label="Me gustó esta respuesta"
+              aria-pressed={feedback === "like"}
+              title="Me gustó"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-pink-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 ${feedback === "like" ? "bg-pink-500/15 text-pink-500" : "text-muted-foreground"}`}
+            >
+              <ThumbsUp className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => chooseFeedback("dislike")}
+              aria-label="No me gustó esta respuesta"
+              aria-pressed={feedback === "dislike"}
+              title="No me gustó"
+              className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-blue-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${feedback === "dislike" ? "bg-blue-500/15 text-blue-500" : "text-muted-foreground"}`}
+            >
+              <ThumbsDown className="h-4 w-4" />
+            </button>
+          </div>
         )}
 
         {status === "thinking" && <KeroWorking label="Kero está pensando…" />}
