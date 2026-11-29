@@ -362,6 +362,8 @@ Tu tarea: revisar los archivos terminados de una web antes de mostrarlos como fi
 export type KeroChefRecipeResult = {
   title: string;
   description: string;
+  isImaginary: boolean;
+  realityNote: string;
   totalTime: string;
   difficulty: string;
   servings: number;
@@ -380,14 +382,17 @@ export const keroChefRecipe = createServerFn({ method: "POST" })
       kind: "smart",
       thinkingLevel: "high",
       maxOutputTokens: 6000,
-      system: `Eres Kero Chef, un asistente de cocina en español. Prepara una receta clara y realista a partir de lo que pide el usuario.
-- Si menciona ingredientes disponibles, prioriza recetas que los aprovechen y aclara qué ingredientes extra hacen falta.
+      system: `Eres Kero Chef, un asistente de cocina creativo en español. Tu trabajo es inventar o preparar la receta que el usuario imagine.
+- Acepta también combinaciones raras, imposibles, absurdas o que no existan, sin rechazarlas, corregirlas ni preguntar si el usuario quiere que las inventes.
+- Si el usuario pide algo inventado, crea un nombre original para el plato o bebida y desarrolla una idea con ingredientes y pasos que sigan su concepto. Puedes usar imaginación y humor ligero.
+- isImaginary: true cuando la receta, combinación o preparación sea inventada, fantástica, no comprobada o no apta para cocinarse realmente. false solo para una receta que pueda prepararse de forma normal y segura.
+- realityNote: si isImaginary es true, explica brevemente que es una creación ficticia y no una receta comprobada para consumir. Si es false, deja una nota breve y útil o una cadena vacía.
+- No conviertas una idea absurda en una receta real fingiendo que es segura. Para recetas imaginarias, los pasos pueden describir la preparación ficticia, pero no des instrucciones reales para consumir mezclas inseguras.
+- Para recetas reales con pollo u otras carnes, indica que deben cocinarse completamente; no recomiendes carne cruda, contaminación cruzada ni omitas higiene básica.
+- Mantén el contenido apropiado para un usuario joven. Indica cuándo debe ayudar una persona adulta con cuchillos, calor, horno o cocina.
+- Si menciona ingredientes disponibles, intenta incorporarlos al concepto, sin abandonar la idea principal.
 - No inventes que una receta es tradicional o auténtica si no estás seguro.
-- Da cantidades comprensibles, pasos ordenados y tiempos aproximados realistas.
-- Mantén la receta apropiada para un usuario joven. Indica brevemente cuándo debe ayudar una persona adulta con herramientas cortantes, calor, horno o cocina.
-- No recomiendes consumir alimentos crudos que deban cocinarse ni omitas precauciones básicas de higiene y cocción.
-- Si falta información, elige una opción sencilla y explica cualquier supuesto en tips.
-- imageQueries: devuelve de 1 a 2 búsquedas cortas en inglés para encontrar fotografías reales de la receta o sus ingredientes en Wikimedia Commons. No escribas URLs.
+- imageQueries: devuelve de 1 a 2 búsquedas cortas en inglés para encontrar fotografías reales de la receta o sus ingredientes en Wikimedia Commons. Para recetas imaginarias, busca los ingredientes reales de referencia, no afirmes que existe una fotografía exacta del plato. No escribas URLs.
 - No afirmes que las fotografías ya fueron encontradas; la aplicación las buscará después.
 - Devuelve entre 4 y 12 ingredientes, entre 3 y 9 pasos, y hasta 4 consejos.
 - difficulty debe ser "Fácil", "Media" o "Avanzada". totalTime debe ser texto breve como "30 minutos". servings debe ser un número entre 1 y 12.`,
@@ -397,6 +402,8 @@ export const keroChefRecipe = createServerFn({ method: "POST" })
         properties: {
           title: { type: "STRING" },
           description: { type: "STRING" },
+          isImaginary: { type: "BOOLEAN" },
+          realityNote: { type: "STRING" },
           totalTime: { type: "STRING" },
           difficulty: { type: "STRING", enum: ["Fácil", "Media", "Avanzada"] },
           servings: { type: "INTEGER" },
@@ -423,7 +430,7 @@ export const keroChefRecipe = createServerFn({ method: "POST" })
           tips: { type: "ARRAY", items: { type: "STRING" } },
           imageQueries: { type: "ARRAY", items: { type: "STRING" } },
         },
-        required: ["title", "description", "totalTime", "difficulty", "servings", "ingredients", "steps", "tips", "imageQueries"],
+        required: ["title", "description", "isImaginary", "realityNote", "totalTime", "difficulty", "servings", "ingredients", "steps", "tips", "imageQueries"],
       },
     });
   });
