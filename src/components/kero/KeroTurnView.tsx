@@ -322,7 +322,9 @@ export function KeroTurnView({
                   className="h-full w-full bg-white"
                 />
               ) : (
-                <div className="h-full w-full bg-muted/20" aria-label="Vista previa vacía" />
+                <div className="flex h-full w-full items-center justify-center bg-muted/20" aria-label="Vista previa vacía">
+                  <KeroLogo className="h-20 w-20" eager />
+                </div>
               )}
             </div>
           </section>
