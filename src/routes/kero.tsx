@@ -32,7 +32,7 @@ import { useAgeGuard } from "@/hooks/use-age-guard";
 import { MAX_ICON_BYTES, MAX_MESSAGE_CHARS, buildHistory, splitDataUrl, type HistoryEntry } from "@/lib/kero-chat";
 import { CREDITS_KEY, DAILY_CREDITS, nextReset, parseCredits, refresh, spend, readBlackFridayBonus, spendBlackFridayBonus } from "@/lib/kero-credits";
 import { deriveTouches } from "@/lib/kero-touches";
-import { keroBuild, keroPlan, keroReply, keroReview, keroWebSearch, type KeroPlan } from "@/lib/kero.functions";
+import { keroBuild, keroPlan, keroReply, keroReview, keroVisionReply, keroWebSearch, type KeroPlan } from "@/lib/kero.functions";
 import type { KeroFile } from "@/lib/kero-preview";
 import { loadSecrets, mergeSecrets, saveSecrets, secretsToRecord, type KeroSecret } from "@/lib/kero-secrets";
 import { cn } from "@/lib/utils";
@@ -117,6 +117,11 @@ function requestsWebSearch(prompt: string): boolean {
     || /\b(busca|buscar|búscame)\s+(?:en\s+)?(?:la\s+)?web\b/i.test(prompt);
 }
 
+function asksAboutAttachedImage(prompt: string): boolean {
+  return /\\b(qué|que)\\s+(ves|hay|aparece|sale|se ve|contiene)|\\b(describe|analiza|examina|lee|identifica|reconoce)\\b[\\s\\S]{0,50}\\b(imagen|foto|fotografía|captura|archivo|aquí|esto|esta)\\b|\\b(imagen|foto|fotografía|captura)\\b[\\s\\S]{0,50}\\b(qué|que)\\b/i.test(prompt)
+    || /^\\s*(qué|que)\\s+(es|hay)\\s+(esto|aquí)\\??\\s*$/i.test(prompt);
+}
+
 function requestedBuildTimerSeconds(prompt: string): number | null {
   const match = prompt.match(/(?:temporizador|timer|espera|esperar|en)\s*(?:de\s*)?(\d{1,4})\s*(segundos?|secs?|s|minutos?|mins?|min)\b/i)
     ?? prompt.match(/(\d{1,4})\s*(segundos?|secs?|s|minutos?|mins?|min)\b/i);
@@ -135,6 +140,7 @@ function KeroStudio() {
   const status = useAgeGuard();
 
   const replyFn = useServerFn(keroReply);
+  const visionFn = useServerFn(keroVisionReply);
   const webSearchFn = useServerFn(keroWebSearch);
   const planFn = useServerFn(keroPlan);
   const buildFn = useServerFn(keroBuild);
@@ -496,6 +502,29 @@ function KeroStudio() {
         await new Promise((resolve) => setTimeout(resolve, 350));
         const illustration = createKeroIllustration(prompt);
         patchKero(keroId, illustration ? { illustration } : { reply: "Todavía no puedo dibujar ese tema localmente. Puedo crear animales, flores, árboles, montañas, una casa, un robot o una taza de café, con fondo de noche, mar o campo. No usaré una imagen distinta a la que pediste." });
+        return;
+      }
+
+      if (image && asksAboutAttachedImage(prompt)) {
+        patchKero(keroId, { status: "thinking" });
+        const imageParts = splitDataUrl(image);
+        if (!imageParts) {
+          patchKero(keroId, { status: "error", error: "No pude leer el formato de la imagen adjunta. Vuelve a seleccionarla." });
+          return;
+        }
+        const visual = await visionFn({
+          data: {
+            prompt,
+            history,
+            ageGroup: status === "junior" ? "junior" : "adult",
+            image: imageParts,
+          },
+        });
+        if (!visual.ok) {
+          patchKero(keroId, { status: "error", error: visual.error });
+          return;
+        }
+        patchKero(keroId, { status: "chat", reply: visual.value.answer });
         return;
       }
 
