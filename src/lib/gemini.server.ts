@@ -212,7 +212,7 @@ async function callGeminiAgent(
           systemInstruction: { parts: [{ text: system }] },
           contents: [{
             role: "user",
-            parts: [{ text: "Historial de la conversación:\\n" + (conversation || "(sin mensajes previos)") + "\\n\\nMensaje actual:\\n" + prompt }],
+            parts: [{ text: "Historial de la conversación:\n" + (conversation || "(sin mensajes previos)") + "\n\nMensaje actual:\n" + prompt }],
           }],
           ...(useSearch ? { tools: [{ google_search: {} }] } : {}),
           generationConfig: {
@@ -273,8 +273,8 @@ async function callGroqAgentFallback(
       body: JSON.stringify({
         model: "openai/gpt-oss-20b",
         messages: [
-          { role: "system", content: system + "\\nSi no hay resultados web adjuntos, no afirmes que buscaste ni que verificaste información actual." },
-          { role: "user", content: "Historial:\\n" + (conversation || "(sin mensajes previos)") + "\\n\\nMensaje actual:\\n" + prompt },
+          { role: "system", content: system + "\nSi no hay resultados web adjuntos, no afirmes que buscaste ni que verificaste información actual." },
+          { role: "user", content: "Historial:\n" + (conversation || "(sin mensajes previos)") + "\n\nMensaje actual:\n" + prompt },
         ],
         max_completion_tokens: 3072,
         reasoning_effort: "medium",
@@ -319,7 +319,7 @@ export async function generateAgentAnswer(
     ageGroup === "junior"
       ? "El usuario está en el modo de 10 a 17 años. Mantén el contenido apropiado para su edad y nunca solicites contraseñas, claves, dirección ni datos personales."
       : "No solicites contraseñas ni datos personales innecesarios.",
-  ].join("\\n");
+  ].join("\n");
 
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const googleKey = process.env["UDC_GOOGLE_AI_STUDIO_API_KEY"];
@@ -332,7 +332,7 @@ export async function generateAgentAnswer(
     result = await callGeminiAgent(
       prompt,
       conversation,
-      system + "\\nEsta consulta requiere búsqueda web. Usa Google Search grounding, prioriza fuentes oficiales y recientes y resume solo lo que respalden los resultados. Si no puedes obtener fuentes, no inventes una respuesta actual.",
+      system + "\nEsta consulta requiere búsqueda web. Usa Google Search grounding, prioriza fuentes oficiales y recientes y resume solo lo que respalden los resultados. Si no puedes obtener fuentes, no inventes una respuesta actual.",
       true,
     );
     if (!result) {
