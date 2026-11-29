@@ -349,6 +349,74 @@ async function callGroqAgentFallback(
   }
 }
 
+function decodeSearchHtml(value: string): string {
+  return value
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCodePoint(parseInt(code, 16)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Real HTML search-results fallback; unlike Instant Answer, it retrieves individual result pages and snippets. */
+async function searchDuckDuckGoHtml(prompt: string): Promise<GroundedWebResult | null> {
+  try {
+    const endpoint = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(prompt);
+    const response = await fetch(endpoint, {
+      headers: {
+        Accept: "text/html",
+        "User-Agent": "Mozilla/5.0 (compatible; KeroSearch/1.0)",
+      },
+    });
+    if (!response.ok) return null;
+    const html = await response.text();
+    const titlePattern = /<a\b[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+    const snippets = [...html.matchAll(/<a\b[^>]*class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi)]
+      .map((match) => decodeSearchHtml(match[1]));
+    const sources: GroundedWebSource[] = [];
+    const seen = new Set<string>();
+    let match: RegExpExecArray | null;
+    while ((match = titlePattern.exec(html)) && sources.length < 8) {
+      let uri = match[1].replace(/&amp;/g, "&");
+      try {
+        const parsed = new URL(uri, "https://html.duckduckgo.com");
+        if (parsed.hostname.endsWith("duckduckgo.com")) {
+          const target = parsed.searchParams.get("uddg");
+          if (target) uri = target;
+        } else {
+          uri = parsed.toString();
+        }
+        const finalUrl = new URL(uri);
+        if (!["http:", "https:"].includes(finalUrl.protocol) || finalUrl.hostname.endsWith("duckduckgo.com") || seen.has(uri)) continue;
+        seen.add(uri);
+        const title = decodeSearchHtml(match[2]) || finalUrl.hostname;
+        const snippet = snippets[sources.length] || "";
+        sources.push({
+          title: snippet ? title + " · " + snippet : title,
+          uri,
+          domain: finalUrl.hostname.replace(/^www\./, ""),
+        });
+      } catch {
+        continue;
+      }
+    }
+    if (!sources.length) return null;
+    return {
+      answer: "Resultados de búsqueda de DuckDuckGo. Son títulos y fragmentos de resultados; no equivalen a haber leído las páginas completas.",
+      sources,
+      queries: [prompt],
+    };
+  } catch (error) {
+    console.warn("DuckDuckGo HTML search unavailable", error);
+    return null;
+  }
+}
+
 /** Gemini is the primary conversational model; Groq is used only if Gemini is unavailable. */
 export async function generateAgentAnswer(
   prompt: string,
@@ -386,10 +454,27 @@ export async function generateAgentAnswer(
       true,
     );
     if (!result) {
+      const webResults = await searchDuckDuckGoHtml(prompt);
+      if (webResults?.sources.length) {
+        const sourceContext = "La siguiente información procede de resultados de búsqueda de DuckDuckGo. Son fragmentos y títulos, no páginas completas. Úsalos como contexto provisional, no afirmes haber abierto los enlaces. Incluye solo afirmaciones respaldadas por estos fragmentos.\n"
+          + webResults.sources.map((source) => "- " + source.title + " (" + source.domain + "): " + source.uri).join("\n");
+        const summary = await callGeminiAgent(prompt, conversation, system + "\n\n" + sourceContext, false);
+        if (summary?.answer) {
+          return {
+            ok: true,
+            value: {
+              answer: summary.answer + "\n\n*Búsqueda: DuckDuckGo. Se muestran títulos y fragmentos; las páginas no se han verificado completas.*",
+              sources: webResults.sources,
+              searched: true,
+              searchAvailable: true,
+            },
+          };
+        }
+      }
       return {
         ok: true,
         value: {
-          answer: "Intenté realizar una búsqueda web, pero Google Search no devolvió fuentes verificables esta vez. No voy a inventar resultados. Puedes volver a intentarlo en un momento.",
+          answer: "Intenté buscar en la web, pero ni Google Search ni el buscador alternativo devolvieron resultados verificables esta vez. No voy a inventar fuentes. Puedes volver a intentarlo en un momento.",
           sources: [],
           searched: false,
           searchAvailable: false,
