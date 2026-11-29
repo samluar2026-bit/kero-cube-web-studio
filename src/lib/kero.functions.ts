@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { generateGroundedWebAnswer, generateJson, type GeminiPart, type GeminiResult } from "./gemini.server";
+import { generateAgentAnswer, generateGroundedWebAnswer, generateJson, type AgentAnswer, type GeminiPart, type GeminiResult } from "./gemini.server";
 
 
 const KERO_IDENTITY = `Eres Kero, la IA de la web Kero, un estudio serio y honesto que crea webs.
@@ -96,6 +96,20 @@ ${data.credits === 0 ? "No le quedan créditos: si pide una web, dile con amabil
 export const keroWebSearch = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ prompt: z.string().min(1).max(6000), history: historySchema }).parse(input))
   .handler(async ({ data }) => generateGroundedWebAnswer(data.prompt, historyText(data.history)));
+
+/* ---------- Agente inteligente: gpt-oss-20b ---------- */
+
+export const keroAgentReply = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({
+      prompt: z.string().min(1).max(6000),
+      history: historySchema,
+      ageGroup: z.enum(["junior", "adult"]),
+    }).parse(input),
+  )
+  .handler(async ({ data }): Promise<GeminiResult<AgentAnswer>> =>
+    generateAgentAnswer(data.prompt, historyText(data.history), data.ageGroup),
+  );
 
 /* ---------- 2. Pensar y crear el plan ---------- */
 
