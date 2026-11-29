@@ -286,7 +286,47 @@ async function callGeminiAgent(
             domain: new URL(source.uri).hostname.replace(/^www\./, ""),
           }));
         if (answer && sources.length > 0) return { answer, sources };
-        console.warn("Gemini Interactions search returned no cited URLs for " + ref.model);
+
+        // Compatibility fallback for gateways that expose generateContent but not Interactions.
+        const legacyResponse = await fetch(GEMINI_URL + "/v1beta/models/" + ref.model + ":generateContent", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + lovableKey,
+            "X-Connection-Api-Key": googleKey,
+          },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system + "\nBusca información web actual y responde en texto normal, sin JSON ni bloques de código. Basa las afirmaciones en resultados web y no inventes citas." }] },
+            contents: [{
+              role: "user",
+              parts: [{ text: "Contexto:\n" + (conversation || "(sin mensajes previos)") + "\n\nConsulta:\n" + prompt }],
+            }],
+            tools: [{ google_search: {} }],
+            generationConfig: {
+              maxOutputTokens: 4096,
+              ...(ref.model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 2048 } } : {}),
+            },
+          }),
+        });
+        if (legacyResponse.ok) {
+          const legacy = await legacyResponse.json() as {
+            candidates?: Array<{
+              content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+              groundingMetadata?: { groundingChunks?: Array<{ web?: { uri?: string; title?: string } }> };
+            }>;
+          };
+          const candidate = legacy.candidates?.[0];
+          const legacyAnswer = (candidate?.content?.parts ?? [])
+            .filter((part) => !part.thought && typeof part.text === "string")
+            .map((part) => part.text)
+            .join("")
+            .trim();
+          const legacySources = candidate ? extractGroundedSources(candidate) : [];
+          if (legacyAnswer && legacySources.length > 0) return { answer: legacyAnswer, sources: legacySources };
+        } else {
+          console.error("Gemini generateContent search fallback [" + legacyResponse.status + "]: " + (await legacyResponse.text()).slice(0, 350));
+        }
+        console.warn("Gemini search returned no cited URLs for " + ref.model);
         continue;
       }
 
