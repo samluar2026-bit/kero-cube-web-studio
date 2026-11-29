@@ -438,18 +438,26 @@
 /* Refined visual system for the intelligent agent chat. */
 .agent-chat {
   background:
-    radial-gradient(ellipse at 92% 0%, oklch(0.72 0.13 255 / 9%), transparent 38%),
-    var(--background);
+    radial-gradient(ellipse at 92% 0%, #8DB8FF55, transparent 42%),
+    linear-gradient(145deg, #F7FAFF 0%, #EDF4FF 52%, #F8FBFF 100%);
+  color: #102B55;
 }
 .agent-chat-header {
-  background: color-mix(in oklab, var(--card) 92%, transparent);
+  border-color: #C9DAF5;
+  background: linear-gradient(110deg, #E8F1FF 0%, #F7FAFF 72%);
+}
+.agent-chat-header [data-slot="dialog-title"] {
+  color: #123C78;
+}
+.agent-chat-header [data-slot="dialog-description"] {
+  color: #526B91;
 }
 .agent-chat-header [data-slot="dialog-description"] {
   max-width: 34rem;
   line-height: 1.5;
 }
 .agent-chat-messages {
-  background-image: linear-gradient(to bottom, color-mix(in oklab, var(--primary) 2.5%, transparent), transparent 12rem);
+  background-image: linear-gradient(to bottom, #DCEAFF 0%, #F5F9FF 15rem, #F7FAFF 100%);
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--primary) 35%, transparent) transparent;
@@ -502,12 +510,13 @@
   color: var(--muted-foreground);
 }
 .agent-chat-composer {
-  background: color-mix(in oklab, var(--card) 94%, transparent);
+  background: #EAF2FF;
   padding-bottom: max(0.85rem, env(safe-area-inset-bottom));
 }
 .agent-chat-input {
   border-color: color-mix(in oklab, var(--primary) 22%, var(--border));
-  background: var(--background);
+  background: #FFFFFF;
+  border-color: #B8D0F5;
   transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 .agent-chat-input:focus-within {
