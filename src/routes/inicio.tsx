@@ -1,5 +1,6 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowRight,
   BarChart3,
@@ -17,10 +18,17 @@ import {
   LoaderCircle,
   Copy,
   FlaskConical,
+  BrainCircuit,
+  Send,
+  ExternalLink,
+  RotateCcw,
 } from "lucide-react";
 
 import { KeroLogo } from "@/components/KeroLogo";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { MessageResponse } from "@/components/ai-elements/message";
+import { keroAgentReply } from "@/lib/kero.functions";
 import { AGE_STORAGE_KEY } from "@/lib/age-gate";
 import { acknowledgeBlackFridayBonus, claimBlackFridayBonus } from "@/lib/kero-credits";
 
@@ -76,9 +84,36 @@ const wontDo = [
   "Recoger datos que no necesitas",
 ];
 
+
+type AgentTurn = {
+  role: "user" | "kero";
+  text: string;
+  sources?: { title: string; uri: string; domain: string }[];
+};
+
+function AgentBrain({ active = false, small = false }: { active?: boolean; small?: boolean }) {
+  return (
+    <span className={"agent-brain " + (active ? "agent-brain-active " : "") + (small ? "agent-brain-small" : "")} aria-hidden="true">
+      <BrainCircuit className="agent-brain-base" />
+      <svg viewBox="0 0 32 32" className="agent-brain-neurons">
+        <path d="M7 16 C11 8 18 8 25 15 M9 23 C14 18 19 18 24 23" />
+        <circle className="agent-neuron-dot agent-neuron-dot-one" cx="8" cy="16" r="1.35" />
+        <circle className="agent-neuron-dot agent-neuron-dot-two" cx="16" cy="11" r="1.25" />
+        <circle className="agent-neuron-dot agent-neuron-dot-three" cx="24" cy="16" r="1.35" />
+      </svg>
+    </span>
+  );
+}
+
 function Home() {
   const navigate = useNavigate();
+  const agentReplyFn = useServerFn(keroAgentReply);
   const [status, setStatus] = useState<string | null>(null);
+  const [agentOpen, setAgentOpen] = useState(false);
+  const [agentPrompt, setAgentPrompt] = useState("");
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [agentError, setAgentError] = useState<string | null>(null);
+  const [agentTurns, setAgentTurns] = useState<AgentTurn[]>([]);
   const [showBlackFriday, setShowBlackFriday] = useState(false);
   const [showApkChecker, setShowApkChecker] = useState(false);
   const [apkBusy, setApkBusy] = useState(false);
@@ -128,6 +163,47 @@ function Home() {
     navigate({ to: "/" });
   }
 
+  async function sendAgentMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const prompt = agentPrompt.trim();
+    if (!prompt || agentBusy) return;
+
+    const previousTurns = agentTurns.slice(-20);
+    setAgentTurns((current) => [...current, { role: "user", text: prompt }]);
+    setAgentPrompt("");
+    setAgentError(null);
+    setAgentBusy(true);
+
+    try {
+      const result = await agentReplyFn({
+        data: {
+          prompt,
+          history: previousTurns.map((turn) => ({ role: turn.role, text: turn.text })),
+          ageGroup: status === "adult" ? "adult" : "junior",
+        },
+      });
+      if (!result.ok) {
+        setAgentError(result.error);
+        setAgentPrompt(prompt);
+        return;
+      }
+      setAgentTurns((current) => [
+        ...current,
+        {
+          role: "kero",
+          text: result.value.answer,
+          sources: result.value.sources,
+        },
+      ]);
+    } catch (error) {
+      console.error("Kero intelligent agent request failed", error);
+      setAgentError("No se pudo completar la consulta. Comprueba la conexión e inténtalo de nuevo.");
+      setAgentPrompt(prompt);
+    } finally {
+      setAgentBusy(false);
+    }
+  }
+
   if (showBlackFriday) {
     return (
       <main className="fixed inset-0 z-[100] flex min-h-screen flex-col items-center justify-center bg-black px-6 text-center text-white">
@@ -157,9 +233,15 @@ function Home() {
             <a href="#compromisos" className="transition-colors hover:text-foreground">Compromisos</a>
             <a href="#proceso" className="transition-colors hover:text-foreground">Cómo trabajamos</a>
           </nav>
-          <Button variant="outline" size="sm" onClick={changeAge}>
-            Cambiar edad
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setAgentOpen(true)} className="h-9 gap-1.5 px-2 text-xs sm:px-3 sm:text-sm">
+              <BrainCircuit className="h-4 w-4 shrink-0" />
+              <span>Agente inteligente</span>
+            </Button>
+            <Button variant="outline" size="sm" onClick={changeAge} className="h-9 px-2 text-xs sm:px-3 sm:text-sm">
+              Cambiar edad
+            </Button>
+          </div>
         </div>
         {status === "junior" && (
           <div className="border-t bg-accent px-5 py-2 text-center text-xs text-accent-foreground">
@@ -389,6 +471,111 @@ function Home() {
           </section>
         </div>
       )}
+      <Dialog open={agentOpen} onOpenChange={setAgentOpen}>
+        <DialogContent className="flex h-[88dvh] max-h-[760px] w-[calc(100vw-1rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:h-[82vh]">
+          <DialogHeader className="border-b px-4 py-4 pr-12 text-left sm:px-6">
+            <div className="flex items-center gap-3">
+              <AgentBrain active={agentBusy} />
+              <div className="min-w-0">
+                <DialogTitle className="text-lg">Agente inteligente</DialogTitle>
+                <DialogDescription className="mt-1">
+                  Respuestas cuidadosas con gpt-oss-20b y búsqueda web cuando hace falta.
+                </DialogDescription>
+              </div>
+              <span className="ml-auto hidden rounded-full border px-2.5 py-1 font-mono text-[10px] text-muted-foreground sm:inline-flex">
+                GPT-OSS-20B
+              </span>
+            </div>
+          </DialogHeader>
+
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
+            {agentTurns.length === 0 && (
+              <div className="flex min-h-[250px] flex-col items-center justify-center px-4 text-center">
+                <AgentBrain />
+                <h3 className="mt-4 text-lg font-semibold">¿Qué quieres consultar?</h3>
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+                  Puedes preguntar, pedir explicaciones o solicitar que investigue información actual. Kero indicará cuándo algo no se puede verificar.
+                </p>
+                <p className="mt-4 text-xs text-muted-foreground">
+                  No garantiza resultados ni inventa fuentes cuando faltan datos.
+                </p>
+              </div>
+            )}
+
+            {agentTurns.map((turn, index) => (
+              <div key={index} className={turn.role === "user" ? "flex justify-end" : "flex items-start gap-3"}>
+                {turn.role === "kero" && <AgentBrain small />}
+                <div className={turn.role === "user"
+                  ? "max-w-[88%] rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-sm text-primary-foreground"
+                  : "min-w-0 max-w-[92%] flex-1 pt-1 text-sm leading-relaxed"}>
+                  {turn.role === "user" ? (
+                    <p className="whitespace-pre-wrap">{turn.text}</p>
+                  ) : (
+                    <>
+                      <MessageResponse className="kero-markdown-response">{turn.text}</MessageResponse>
+                      {turn.sources && turn.sources.length > 0 && (
+                        <div className="mt-3 space-y-2 rounded-xl border bg-card p-3">
+                          <p className="text-xs font-semibold text-muted-foreground">Fuentes devueltas por la búsqueda</p>
+                          {turn.sources.map((source) => (
+                            <a key={source.uri} href={source.uri} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-2 text-xs text-primary underline-offset-4 hover:underline">
+                              <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                              <span className="min-w-0 flex-1 truncate">{source.title}</span>
+                              <span className="shrink-0 text-muted-foreground">{source.domain}</span>
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {agentBusy && (
+              <div className="flex items-center gap-3 py-2" role="status">
+                <AgentBrain active small />
+                <span className="text-sm text-muted-foreground">Preparando la mejor respuesta...</span>
+              </div>
+            )}
+            {agentError && (
+              <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+                {agentError}
+              </div>
+            )}
+          </div>
+
+          <form onSubmit={sendAgentMessage} className="border-t bg-background p-3 sm:p-4">
+            <div className="flex items-end gap-2 rounded-2xl border bg-card p-2 shadow-sm focus-within:ring-2 focus-within:ring-ring">
+              <textarea
+                value={agentPrompt}
+                onChange={(event) => setAgentPrompt(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                placeholder="Escribe tu pregunta..."
+                aria-label="Pregunta para el Agente inteligente"
+                maxLength={6000}
+                rows={2}
+                disabled={agentBusy}
+                className="max-h-36 min-h-[48px] flex-1 resize-y bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted-foreground disabled:opacity-60"
+              />
+              <Button type="submit" size="icon" aria-label="Enviar pregunta" disabled={!agentPrompt.trim() || agentBusy} className="mb-0.5 h-10 w-10 shrink-0 rounded-xl">
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-2">
+              <p className="text-[11px] text-muted-foreground">La búsqueda web se activa cuando la consulta requiere información actual o la solicitas.</p>
+              <Button type="button" variant="ghost" size="sm" disabled={agentBusy || agentTurns.length === 0} onClick={() => { setAgentTurns([]); setAgentError(null); setAgentPrompt(""); }} className="h-7 shrink-0 px-2 text-xs text-muted-foreground">
+                <RotateCcw className="mr-1 h-3 w-3" /> Nueva
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <footer className="border-t">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-sm text-muted-foreground sm:flex-row">
           <div className="flex items-center gap-2">
