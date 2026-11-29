@@ -624,8 +624,16 @@ export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResu
     return { ok: false, error: describeFailures([visionAttempt]) + " La imagen no se enviará a un modelo que no tenga visión." };
   }
 
+  // Keep website-generation latency bounded: one primary model and one
+  // provider fallback are enough. The old chain tried up to seven models in
+  // series, multiplying a slow gateway response into several minutes.
+  const available = modelChain(opts.kind);
+  const primary = available.find((item) => item.provider === "gemini");
+  const fallbackId = opts.kind === "fast" ? "openai/gpt-oss-20b" : "openai/gpt-oss-120b";
+  const fallback = available.find((item) => item.provider === "groq" && item.model === fallbackId);
+  const attempts = [primary, fallback].filter((item): item is ModelRef => Boolean(item));
   const failures: Extract<Attempt<never>, { ok: false }>[] = [];
-  for (const ref of modelChain(opts.kind)) {
+  for (const ref of attempts) {
     const attempt = await callModel<T>(ref, opts, lovableKey);
     if (attempt.ok) return attempt;
     failures.push(attempt);
@@ -639,6 +647,12 @@ async function callModel<T>(ref: ModelRef, opts: GenerateOptions, lovableKey: st
   const key = process.env[ref.provider === "gemini" ? "UDC_GOOGLE_AI_STUDIO_API_KEY" : "UDC_GROQ_API_KEY"];
   if (!key) return { ok: false, status: 0, provider: ref.provider, model: ref.model, reason: "missing_key" };
   const headers = { "Content-Type": "application/json", Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": key };
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 28_000);
   try {
     if (ref.provider === "gemini") {
       const thinking = ref.model.startsWith("gemini-2.5")
@@ -647,6 +661,7 @@ async function callModel<T>(ref: ModelRef, opts: GenerateOptions, lovableKey: st
       const res = await fetch(`${GEMINI_URL}/v1beta/models/${ref.model}:generateContent`, {
         method: "POST",
         headers,
+        signal: controller.signal,
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: opts.system }] },
           contents: [{ role: "user", parts: opts.parts }],
@@ -679,6 +694,7 @@ async function callModel<T>(ref: ModelRef, opts: GenerateOptions, lovableKey: st
     const res = await fetch(`${GROQ_URL}/openai/v1/chat/completions`, {
       method: "POST",
       headers,
+      signal: controller.signal,
       body: JSON.stringify({
         model: ref.model,
         messages: [
@@ -701,7 +717,15 @@ async function callModel<T>(ref: ModelRef, opts: GenerateOptions, lovableKey: st
     return parse<T>(choice?.message?.content ?? "", choice?.finish_reason === "length", ref);
   } catch (error) {
     console.error(`${ref.provider} ${ref.model} request failed`, error);
-    return { ok: false, status: 0, provider: ref.provider, model: ref.model, reason: "network" };
+    return {
+      ok: false,
+      status: timedOut ? 408 : 0,
+      provider: ref.provider,
+      model: ref.model,
+      reason: "network",
+    };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 
