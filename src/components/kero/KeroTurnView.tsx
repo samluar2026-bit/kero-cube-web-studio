@@ -100,7 +100,7 @@ function KeroStreamingResponse({ text }: { text: string }) {
 
   return (
     <div className={!complete ? "kero-response-shimmer" : undefined}>
-      <MessageResponse className="[&_table]:my-3 [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-blue-300 [&_th]:bg-blue-50 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold [&_th]:text-blue-700 [&_td]:border [&_td]:border-blue-200 [&_td]:px-3 [&_td]:py-2 [&_td]:text-blue-600 [&_tr:nth-child(even)_td]:bg-blue-50/40 dark:[&_th]:border-blue-800 dark:[&_th]:bg-blue-950/40 dark:[&_th]:text-blue-300 dark:[&_td]:border-blue-900 dark:[&_td]:text-blue-200 dark:[&_tr:nth-child(even)_td]:bg-blue-950/20">{text.slice(0, visibleCount)}</MessageResponse>
+      <MessageResponse className="kero-markdown-response">{text.slice(0, visibleCount)}</MessageResponse>
     </div>
   );
 }
