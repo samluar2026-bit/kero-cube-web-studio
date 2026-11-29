@@ -433,3 +433,92 @@
     opacity: 1;
   }
 }
+
+
+/* Refined visual system for the intelligent agent chat. */
+.agent-chat {
+  background:
+    radial-gradient(ellipse at 92% 0%, oklch(0.72 0.13 255 / 9%), transparent 38%),
+    var(--background);
+}
+.agent-chat-header {
+  background: color-mix(in oklab, var(--card) 92%, transparent);
+}
+.agent-chat-header [data-slot="dialog-description"] {
+  max-width: 34rem;
+  line-height: 1.5;
+}
+.agent-chat-messages {
+  background-image: linear-gradient(to bottom, color-mix(in oklab, var(--primary) 2.5%, transparent), transparent 12rem);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--primary) 35%, transparent) transparent;
+}
+.agent-chat-messages > div {
+  animation: kero-rise 0.22s ease-out both;
+}
+.agent-chat-messages .agent-brain-small {
+  margin-top: 0.1rem;
+  border-color: color-mix(in oklab, var(--primary) 18%, var(--border));
+  background: color-mix(in oklab, var(--primary) 8%, var(--card));
+  color: var(--primary);
+}
+.agent-chat-messages .kero-markdown-response {
+  overflow-wrap: anywhere;
+  color: var(--foreground);
+  line-height: 1.75;
+}
+.agent-chat-messages .kero-markdown-response p + p {
+  margin-top: 0.85rem;
+}
+.agent-chat-messages .kero-markdown-response ul,
+.agent-chat-messages .kero-markdown-response ol {
+  margin-block: 0.65rem;
+  padding-left: 1.35rem;
+}
+.agent-chat-messages .kero-markdown-response li + li {
+  margin-top: 0.3rem;
+}
+.agent-chat-messages .kero-markdown-response a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.agent-chat-messages .kero-markdown-response pre {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  background: var(--card);
+  padding: 0.9rem;
+}
+.agent-chat-messages .kero-markdown-response code {
+  overflow-wrap: anywhere;
+}
+.agent-chat-messages .kero-markdown-response blockquote {
+  margin-block: 0.7rem;
+  border-left: 3px solid var(--primary);
+  padding-left: 0.85rem;
+  color: var(--muted-foreground);
+}
+.agent-chat-composer {
+  background: color-mix(in oklab, var(--card) 94%, transparent);
+  padding-bottom: max(0.85rem, env(safe-area-inset-bottom));
+}
+.agent-chat-input {
+  border-color: color-mix(in oklab, var(--primary) 22%, var(--border));
+  background: var(--background);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.agent-chat-input:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 12%, transparent);
+}
+@media (max-width: 640px) {
+  .agent-chat-header { padding-top: 0.85rem; padding-bottom: 0.85rem; }
+  .agent-chat-messages { padding-top: 1rem; padding-bottom: 1rem; }
+  .agent-chat-composer { padding-inline: 0.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-chat-messages > div { animation: none; }
+}
