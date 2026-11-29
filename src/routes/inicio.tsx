@@ -16,6 +16,7 @@ import {
   FileSearch,
   LoaderCircle,
   Copy,
+  FlaskConical,
 } from "lucide-react";
 
 import { KeroLogo } from "@/components/KeroLogo";
@@ -189,6 +190,11 @@ function Home() {
               <Button asChild size="lg" className="h-12 px-6 text-base">
                 <Link to="/kero">
                   Crear mi web con Kero IA <ArrowRight className="ml-1 h-4 w-4" />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
+                <Link to="/sandbox">
+                  <FlaskConical className="mr-2 h-4 w-4" /> Abrir Sandbox
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
