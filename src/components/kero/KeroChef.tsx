@@ -190,13 +190,13 @@ export function KeroChef({ onBack }: { onBack: () => void }) {
                   {tab === "ingredients" ? "Cocina con lo que tienes" : "¿Qué estás cocinando hoy?"}
                 </div>
                 <h2 className="max-w-xl font-display text-2xl font-bold tracking-tight sm:text-3xl">
-                  {tab === "ingredients" ? "Dime qué ingredientes tienes." : "Cuéntame qué quieres preparar."}
+                  {tab === "ingredients" ? "Dime qué ingredientes tienes." : "¿Qué receta quieres crear o imaginar?"}
                 </h2>
                 <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-                  {tab === "ingredients" ? "Escribe los ingredientes disponibles y te propondré una receta que puedas preparar." : "Escribe el plato o tu idea. Kero revisará la petición antes de mostrarte la receta."}
+                  {tab === "ingredients" ? "Escribe tus ingredientes y crearé una idea con ellos." : "Escribe un plato real o una combinación inventada. Kero también puede imaginar recetas imposibles."}
                 </p>
                 <form className="mt-5 space-y-3" onSubmit={(event) => { event.preventDefault(); void submitRecipe(); }}>
-                  <Textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={tab === "ingredients" ? "Ejemplo: tengo arroz, tomate, zanahoria y pollo..." : "Ejemplo: quiero preparar una causa limeña..."} className="min-h-28 resize-y rounded-2xl border-amber-500/20 bg-background/90 text-base" maxLength={1500} />
+                  <Textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={tab === "ingredients" ? "Ejemplo: tengo arroz, tomate, zanahoria y pollo..." : "Ejemplo: inventa un batido de pollo con nombre propio..."} className="min-h-28 resize-y rounded-2xl border-amber-500/20 bg-background/90 text-base" maxLength={1500} />
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="text-xs text-muted-foreground">La receta aparecerá cuando termine la revisión.</span>
                     <Button type="submit" disabled={loading || !prompt.trim()} className="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-orange-500/20 hover:from-amber-600 hover:to-orange-600">
@@ -224,6 +224,7 @@ export function KeroChef({ onBack }: { onBack: () => void }) {
                         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-600">Tu receta</p>
                         <h2 className="mt-1 font-display text-2xl font-bold sm:text-3xl">{recipe.title}</h2>
                         <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{recipe.description}</p>
+                        {recipe.isImaginary && <div className="mt-3 rounded-xl border border-violet-500/25 bg-violet-500/5 p-3"><span className="inline-flex rounded-full bg-violet-500/10 px-2.5 py-1 text-xs font-semibold text-violet-700 dark:text-violet-300">Receta imaginaria</span><p className="mt-2 text-sm text-muted-foreground">{recipe.realityNote || "Esta es una creación ficticia, no una receta comprobada para consumir."}</p></div>}
                       </div>
                       <Button variant="outline" size="icon" onClick={() => toggleFavorite(recipe)} aria-label={isFavorite ? "Quitar de favoritos" : "Guardar en favoritos"} className={cn("shrink-0 rounded-xl", isFavorite && "border-rose-400/50 text-rose-500")}>
                         <Heart className={cn("h-4 w-4", isFavorite && "fill-current")} />
