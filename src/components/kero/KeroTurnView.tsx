@@ -7,11 +7,11 @@ import { KeroLogo } from "@/components/KeroLogo";
 import complexLogo from "@/assets/kero-logo-complex.png";
 import { Button } from "@/components/ui/button";
 import type { KeroPlan } from "@/lib/kero.functions";
-import type { KeroFile } from "@/lib/kero-preview";
+import { buildPreviewDoc, type KeroFile } from "@/lib/kero-preview";
 import type { KeroSecret } from "@/lib/kero-secrets";
 
 import type { KeroTouch } from "@/lib/kero-touches";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { FinishingTouches } from "./FinishingTouches";
 import { SecretsCard } from "./SecretsCard";
@@ -125,6 +125,10 @@ export function KeroTurnView({
   onRetry: () => void;
 }) {
   const { plan, status } = turn;
+  const previewDoc = useMemo(
+    () => (turn.files?.length ? buildPreviewDoc(turn.files) : ""),
+    [turn.files],
+  );
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (status !== "react" && (status !== "waiting" || !turn.timerStartedAt)) return;
@@ -299,6 +303,27 @@ export function KeroTurnView({
         )}
 
         {turn.illustration && <IllustrationView illustration={turn.illustration} />}
+
+        {status === "done" && previewDoc && (
+          <section className="w-full min-w-0 space-y-2 rounded-xl border bg-card p-3 shadow-card">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">Vista previa de tu web</p>
+                <p className="text-xs text-muted-foreground">Así se ve la página que Kero creó</p>
+              </div>
+              <span className="shrink-0 rounded-md bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary">Web real</span>
+            </div>
+            <div className="aspect-video w-full overflow-hidden rounded-lg border bg-background">
+              <iframe
+                title={`Miniatura de ${plan?.name ?? "tu web"}`}
+                srcDoc={previewDoc}
+                sandbox="allow-scripts allow-forms allow-popups allow-modals"
+                loading="lazy"
+                className="h-full w-full bg-white"
+              />
+            </div>
+          </section>
+        )}
 
         {turn.summary && status !== "finishing" && <MessageResponse>{turn.summary}</MessageResponse>}
 
