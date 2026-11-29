@@ -783,7 +783,7 @@ function KeroStudio() {
       <div className="flex min-h-0 flex-1">
         <section
           className={cn(
-            "min-h-0 w-full flex-col border-r lg:flex lg:w-[440px] lg:shrink-0 xl:w-[480px]",
+            "min-h-0 w-full flex-col border-r lg:flex lg:w-[520px] lg:shrink-0 xl:w-[600px] 2xl:w-[640px]",
             mobileView === "chat" ? "flex" : "hidden",
           )}
         >
@@ -818,7 +818,7 @@ function KeroStudio() {
             </div>
           )}
           <Conversation className="min-h-0">
-            <ConversationContent className="gap-6 px-4 py-6">
+            <ConversationContent className="gap-6 px-5 py-7">
               {turns.length === 0 ? (
                 <div className="flex flex-col items-center py-10 text-center">
                   <KeroLogo eager className="h-24 w-24" />
@@ -875,7 +875,7 @@ function KeroStudio() {
             <ConversationScrollButton />
           </Conversation>
 
-          <div className="shrink-0 border-t bg-background p-3">
+          <div className="shrink-0 border-t bg-background p-4">
             <input ref={htmlFileInputRef} type="file" accept=".html,.htm,text/html" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; const isHtml = /\.html?$/i.test(file.name) || file.type === "text/html"; if (!isHtml) { setComposerError("Solo se aceptan archivos HTML (.html o .htm)."); return; } if (file.size > 15 * 1024 * 1024) { setComposerError("El archivo supera el máximo de 15 MB. Elige uno más pequeño."); return; } setComposerError(null); setHtmlFile(file); }} />
             {htmlFile && <div className="mb-2 flex items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-xs"><FileCode2 className="h-5 w-5 shrink-0 text-primary" /><span className="min-w-0 flex-1 truncate">{htmlFile.name}</span><span className="text-muted-foreground">{(htmlFile.size / (1024 * 1024)).toFixed(2)} MB</span><button type="button" onClick={() => setHtmlFile(null)} className="rounded p-1 hover:bg-muted" aria-label="Quitar archivo HTML"><X className="h-4 w-4" /></button></div>}
             <PromptInputProvider>
