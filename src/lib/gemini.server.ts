@@ -544,14 +544,88 @@ export async function generateAgentAnswer(
   };
 }
 
+/** Direct visual question answering through Groq's Qwen multimodal model. */
+export async function generateVisionAnswer(
+  prompt: string,
+  conversation: string,
+  ageGroup: "junior" | "adult",
+  image: { mimeType: string; data: string },
+): Promise<GeminiResult<{ answer: string }>> {
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const groqKey = process.env["UDC_GROQ_API_KEY"];
+  if (!lovableKey || !groqKey) {
+    return { ok: false, error: "La conexión segura con Qwen Vision no está configurada en el servidor." };
+  }
+
+  const system = [
+    "Eres Kero Vision, un asistente visual que analiza exactamente la imagen adjunta.",
+    "Describe únicamente objetos, personas, texto y detalles que realmente puedas distinguir en la imagen.",
+    "No inventes objetos ni completes zonas borrosas con suposiciones. Si no puedes identificar algo, dilo claramente.",
+    "Responde en español, directamente a la pregunta. Si el usuario pregunta qué aparece, describe primero lo más evidente y luego los detalles relevantes.",
+    "No afirmes haber visto una imagen si no recibiste datos visuales válidos.",
+    ageGroup === "junior" ? "El usuario está en el modo de 10 a 17 años. Mantén la respuesta apropiada para su edad y no infieras datos personales sensibles." : "No infieras datos personales sensibles.",
+  ].join("\n");
+
+  try {
+    const response = await fetch(GROQ_URL + "/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + lovableKey,
+        "X-Connection-Api-Key": groqKey,
+      },
+      body: JSON.stringify({
+        model: "qwen/qwen3.8-27b",
+        messages: [
+          { role: "system", content: system },
+          {
+            role: "user",
+            content: [
+              { type: "text", text: "Contexto previo:\\n" + (conversation || "(sin mensajes previos)") + "\\n\\nPregunta sobre la imagen:\\n" + prompt },
+              { type: "image_url", image_url: { url: "data:" + image.mimeType + ";base64," + image.data } },
+            ],
+          },
+        ],
+        max_completion_tokens: 1536,
+        temperature: 0.2,
+        stream: false,
+      }),
+    });
+
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 300);
+      console.error("Kero Qwen Vision [" + response.status + "]: " + detail);
+      return { ok: false, error: "Qwen Vision no pudo analizar la imagen (HTTP " + response.status + "). Comprueba la conexión del proveedor e inténtalo de nuevo." };
+    }
+
+    const payload = await response.json() as { choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }> };
+    const content = payload.choices?.[0]?.message?.content;
+    const answer = typeof content === "string"
+      ? content.trim()
+      : (content ?? []).filter((part) => part.type === "text" && typeof part.text === "string").map((part) => part.text).join("\\n").trim();
+    if (!answer) return { ok: false, error: "Qwen Vision recibió la petición, pero no devolvió una descripción de la imagen." };
+    return { ok: true, value: { answer } };
+  } catch (error) {
+    console.error("Kero Qwen Vision request failed", error);
+    return { ok: false, error: "No se pudo conectar con Qwen Vision. La imagen no se ha analizado." };
+  }
+}
+
 export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResult<T>> {
   const lovableKey = process.env["LOVABLE_API_KEY"];
   if (!lovableKey) return { ok: false, error: "Falta la credencial del gateway de Lovable en la configuración del servidor (LOVABLE_API_KEY)." };
   const hasImage = opts.parts.some((p) => "inlineData" in p);
-  const failures: Extract<Attempt<never>, { ok: false }>[] = [];
+  if (hasImage) {
+    // Image tasks must go to the dedicated multimodal Qwen model, not a text-first fallback chain.
+    const visionModel = modelChain("smart").find((item) => item.provider === "groq" && item.model === "qwen/qwen3.8-27b");
+    if (!visionModel) return { ok: false, error: "No está disponible el modelo visual Qwen en la configuración de Kero." };
+    const visionAttempt = await callModel<T>(visionModel, opts, lovableKey);
+    if (visionAttempt.ok) return visionAttempt;
+    return { ok: false, error: describeFailures([visionAttempt]) + " La imagen no se enviará a un modelo que no tenga visión." };
+  }
 
+  const failures: Extract<Attempt<never>, { ok: false }>[] = [];
   for (const ref of modelChain(opts.kind)) {
-    if (ref.provider === "groq" && hasImage && ref.model !== "qwen/qwen3.8-27b") continue;
     const attempt = await callModel<T>(ref, opts, lovableKey);
     if (attempt.ok) return attempt;
     failures.push(attempt);
