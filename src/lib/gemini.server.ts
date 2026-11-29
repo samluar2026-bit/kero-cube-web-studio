@@ -201,33 +201,44 @@ async function callGeminiAgent(
 
   for (const ref of modelChain("smart").filter((item) => item.provider === "gemini")) {
     try {
-      const response = await fetch(GEMINI_URL + "/v1beta/models/" + ref.model + ":generateContent", {
+      const endpoint = useSearch
+        ? GEMINI_URL + "/v1beta/interactions"
+        : GEMINI_URL + "/v1beta/models/" + ref.model + ":generateContent";
+      const requestBody = useSearch
+        ? {
+            model: ref.model,
+            input: system + "\n\nHistorial de la conversación:\n" + (conversation || "(sin mensajes previos)") + "\n\nPetición del usuario:\n" + prompt + "\n\nResponde en texto normal, no uses JSON ni bloques de código. Incluye solo afirmaciones respaldadas por los resultados de búsqueda.",
+            tools: [{ type: "google_search" }],
+          }
+        : {
+            systemInstruction: { parts: [{ text: system }] },
+            contents: [{
+              role: "user",
+              parts: [{ text: "Historial de la conversación:\n" + (conversation || "(sin mensajes previos)") + "\n\nMensaje actual:\n" + prompt }],
+            }],
+            generationConfig: {
+              maxOutputTokens: 4096,
+              thinkingConfig: ref.model.startsWith("gemini-2.5")
+                ? { thinkingBudget: 2048 }
+                : { thinkingLevel: "medium" },
+            },
+          };
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: "Bearer " + lovableKey,
           "X-Connection-Api-Key": googleKey,
+          ...(useSearch ? { "Api-Revision": "2026-05-20" } : {}),
         },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [{
-            role: "user",
-            parts: [{ text: "Historial de la conversación:\n" + (conversation || "(sin mensajes previos)") + "\n\nMensaje actual:\n" + prompt }],
-          }],
-          ...(useSearch ? { tools: [{ google_search: {} }] } : {}),
-          generationConfig: {
-            maxOutputTokens: 4096,
-            thinkingConfig: ref.model.startsWith("gemini-2.5")
-              ? { thinkingBudget: 2048 }
-              : { thinkingLevel: "medium" },
-          },
-        }),
+        body: JSON.stringify(requestBody),
       });
       if (!response.ok) {
-        console.error("Kero Agent Gemini " + ref.model + " [" + response.status + "]: " + (await response.text()).slice(0, 400));
+        console.error("Kero Agent Gemini " + ref.model + " [" + response.status + "]: " + (await response.text()).slice(0, 500));
         if (!shouldTryNextModel(response.status)) break;
         continue;
       }
+
       const payload = await response.json() as {
         candidates?: Array<{
           content?: { parts?: Array<{ text?: string; thought?: boolean }> };
@@ -236,17 +247,56 @@ async function callGeminiAgent(
             webSearchQueries?: string[];
           };
         }>;
+        steps?: Array<{
+          type?: string;
+          content?: Array<{
+            type?: string;
+            text?: string;
+            annotations?: Array<{ type?: string; url?: string; title?: string }>;
+          }>;
+        }>;
       };
+
+      if (useSearch) {
+        const outputSteps = (payload.steps ?? []).filter((step) => step.type === "model_output");
+        const answer = outputSteps
+          .flatMap((step) => step.content ?? [])
+          .filter((part) => part.type === "text" && typeof part.text === "string")
+          .map((part) => part.text)
+          .join("\n")
+          .trim();
+        const citations = outputSteps.flatMap((step) => step.content ?? [])
+          .flatMap((part) => part.annotations ?? [])
+          .filter((annotation) => annotation.type === "url_citation" && annotation.url)
+          .map((annotation) => ({ uri: annotation.url!, title: annotation.title || new URL(annotation.url!).hostname }));
+        const seen = new Set<string>();
+        const sources = citations
+          .filter((source) => {
+            try {
+              const url = new URL(source.uri);
+              if (!["http:", "https:"].includes(url.protocol) || seen.has(source.uri)) return false;
+              seen.add(source.uri);
+              return true;
+            } catch { return false; }
+          })
+          .slice(0, 8)
+          .map((source) => ({
+            title: source.title,
+            uri: source.uri,
+            domain: new URL(source.uri).hostname.replace(/^www\./, ""),
+          }));
+        if (answer && sources.length > 0) return { answer, sources };
+        console.warn("Gemini Interactions search returned no cited URLs for " + ref.model);
+        continue;
+      }
+
       const candidate = payload.candidates?.[0];
       const answer = (candidate?.content?.parts ?? [])
         .filter((part) => !part.thought && typeof part.text === "string")
         .map((part) => part.text)
         .join("")
         .trim();
-      if (!answer) continue;
-      const sources = useSearch && candidate ? extractGroundedSources(candidate) : [];
-      if (useSearch && sources.length === 0) continue;
-      return { answer, sources };
+      if (answer) return { answer, sources: [] };
     } catch (error) {
       console.error("Kero Agent Gemini request failed", error);
     }
