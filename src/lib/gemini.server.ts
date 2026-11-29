@@ -581,7 +581,7 @@ export async function generateVisionAnswer(
           {
             role: "user",
             content: [
-              { type: "text", text: "Contexto previo:\\n" + (conversation || "(sin mensajes previos)") + "\\n\\nPregunta sobre la imagen:\\n" + prompt },
+              { type: "text", text: "Contexto previo:\n" + (conversation || "(sin mensajes previos)") + "\n\nPregunta sobre la imagen:\n" + prompt },
               { type: "image_url", image_url: { url: "data:" + image.mimeType + ";base64," + image.data } },
             ],
           },
@@ -602,7 +602,7 @@ export async function generateVisionAnswer(
     const content = payload.choices?.[0]?.message?.content;
     const answer = typeof content === "string"
       ? content.trim()
-      : (content ?? []).filter((part) => part.type === "text" && typeof part.text === "string").map((part) => part.text).join("\\n").trim();
+      : (content ?? []).filter((part) => part.type === "text" && typeof part.text === "string").map((part) => part.text).join("\n").trim();
     if (!answer) return { ok: false, error: "Qwen Vision recibió la petición, pero no devolvió una descripción de la imagen." };
     return { ok: true, value: { answer } };
   } catch (error) {
