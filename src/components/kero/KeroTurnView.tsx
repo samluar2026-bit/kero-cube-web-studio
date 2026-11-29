@@ -314,7 +314,7 @@ export function KeroTurnView({
               </div>
               <span className="shrink-0 rounded-md bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary">Web real</span>
             </div>
-            <div className="aspect-video w-full overflow-hidden rounded-lg border bg-background">
+            <div className="h-[280px] w-full overflow-hidden rounded-lg border bg-background sm:h-[360px]">
               {previewDoc ? (
                 <iframe
                   title={`Miniatura de ${plan?.name ?? "tu web"}`}
