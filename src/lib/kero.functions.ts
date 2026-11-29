@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { generateAgentAnswer, generateGroundedWebAnswer, generateJson, type AgentAnswer, type GeminiPart, type GeminiResult } from "./gemini.server";
+import { generateAgentAnswer, generateGroundedWebAnswer, generateJson, generateVisionAnswer, type AgentAnswer, type GeminiPart, type GeminiResult } from "./gemini.server";
 
 
 const KERO_IDENTITY = `Eres Kero, la IA de la web Kero, un estudio serio y honesto que crea webs.
@@ -109,6 +109,21 @@ export const keroAgentReply = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }): Promise<GeminiResult<AgentAnswer>> =>
     generateAgentAnswer(data.prompt, historyText(data.history), data.ageGroup),
+  );
+
+/* ---------- Análisis visual con Qwen Vision ---------- */
+
+export const keroVisionReply = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) =>
+    z.object({
+      prompt: z.string().min(1).max(6000),
+      history: historySchema,
+      ageGroup: z.enum(["junior", "adult"]),
+      image: imageSchema,
+    }).parse(input),
+  )
+  .handler(async ({ data }) =>
+    generateVisionAnswer(data.prompt, historyText(data.history), data.ageGroup, data.image),
   );
 
 /* ---------- 2. Pensar y crear el plan ---------- */
