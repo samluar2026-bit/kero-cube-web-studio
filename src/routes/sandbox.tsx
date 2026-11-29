@@ -169,11 +169,11 @@ function ReactSandbox() {
   const previewDocument = useMemo(() => {
     const component = files["App.tsx"];
     const styles = files["styles.css"];
-    const safeStyles = styles.replace(/<\\/style/gi, "<\\/style");
+    const safeStyles = styles.replace(/<\/style/gi, "<\\/style");
     const safeComponent = component
-      .replace(/^\\s*import\\s+.*?;?\\s*$/gm, "")
-      .replace(/^\\s*export\\s+default\\s+/gm, "")
-      .replace(/^\\s*export\\s+/gm, "");
+      .replace(/^\s*import\s+.*?;?\s*$/gm, "")
+      .replace(/^\s*export\s+default\s+/gm, "")
+      .replace(/^\s*export\s+/gm, "");
     return `<!doctype html>
 <html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html,body{margin:0;min-height:100%;} ${safeStyles}</style>
