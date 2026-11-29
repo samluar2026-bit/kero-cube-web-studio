@@ -308,7 +308,7 @@ export function KeroTurnView({
           <section className="w-full min-w-0 space-y-2 rounded-xl border bg-card p-3 shadow-card">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-sm font-semibold">Vista previa de tu web</p>
+                <div className="flex items-center gap-2"><KeroLogo className="h-5 w-5 shrink-0" /><p className="text-sm font-semibold">Vista previa de tu web</p></div>
               </div>
               <span className="shrink-0 rounded-md bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary">Web real</span>
             </div>
