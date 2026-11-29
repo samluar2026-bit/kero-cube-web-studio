@@ -151,6 +151,137 @@ export async function generateGroundedWebAnswer(prompt: string, conversation: st
   return { ok: true, value: duckDuckGoSearchLink(prompt, "DuckDuckGo no encontró un resumen instantáneo para esta consulta y el proveedor de búsqueda con IA no está disponible ahora. Para no inventar resultados, puedes abrir la búsqueda completa directamente en DuckDuckGo.") };
 }
 
+
+export type AgentAnswer = {
+  answer: string;
+  sources: GroundedWebSource[];
+  searched: boolean;
+  searchAvailable: boolean;
+};
+
+function agentNeedsWebSearch(prompt: string): boolean {
+  return /\b(busca|buscar|búscame|investiga|consulta|verifica|comprueba|noticias|actualidad|actualizado|hoy|ahora|últim[oa]s?|precio|cotización|tipo de cambio|clima|pronóstico|fecha de|cuándo es|cuánto cuesta|quién es)\b/i.test(prompt)
+    || /\b(20\d{2})\b/.test(prompt);
+}
+
+/** Dedicated Kero agent: always answers with OpenAI gpt-oss-20b through the existing Groq connector. */
+export async function generateAgentAnswer(
+  prompt: string,
+  conversation: string,
+  ageGroup: "junior" | "adult",
+): Promise<GeminiResult<AgentAnswer>> {
+  const searched = agentNeedsWebSearch(prompt);
+  let webResult: GroundedWebResult | null = null;
+
+  if (searched) {
+    const searchResult = await generateGroundedWebAnswer(prompt, conversation);
+    if (searchResult.ok) webResult = searchResult.value;
+  }
+
+  const lovableKey = process.env["LOVABLE_API_KEY"];
+  const groqKey = process.env["UDC_GROQ_API_KEY"];
+  if (!lovableKey || !groqKey) {
+    return {
+      ok: false,
+      error: "El Agente Inteligente no tiene disponible la conexión segura con gpt-oss-20b. La configuración del servidor está incompleta.",
+    };
+  }
+
+  const webContext = webResult
+    ? "\n\nInformación recuperada para esta consulta:\n" + webResult.answer
+      + "\n\nFuentes devueltas por el buscador:\n"
+      + webResult.sources.map((source) => "- " + source.title + " (" + source.domain + "): " + source.uri).join("\n")
+      + "\n\nSi el buscador solo devolvió un enlace a una búsqueda general, dilo claramente: no has leído ni verificado páginas concretas."
+    : searched
+      ? "\n\nSe solicitó búsqueda web, pero no se recibieron resultados utilizables. Reconócelo y no inventes fuentes."
+      : "";
+
+  const system = [
+    "Eres Agente Inteligente de Kero. Responde en español claro, con tono serio, tranquilo y natural.",
+    "Tu prioridad es la exactitud, no parecer seguro ni impresionar.",
+    "No inventes hechos, cifras, enlaces, citas, pruebas, capacidades ni resultados.",
+    "Si no sabes algo o no puedes verificarlo, dilo directamente y explica qué parte queda incierta.",
+    "Distingue los hechos comprobados de las estimaciones, inferencias y opiniones.",
+    "No prometas ni garantices resultados que dependan de terceros, del futuro o de condiciones que no controlas.",
+    "Si detectas un error en la pregunta, una premisa falsa o una contradicción, corrígelo con respeto y explica brevemente por qué.",
+    "Si el historial muestra que tú diste una respuesta incorrecta, reconócelo y corrígelo sin ocultarlo.",
+    "Cuando una pregunta sea ambigua y la respuesta pueda cambiar mucho, pide una sola aclaración concreta.",
+    "Da respuestas completas pero proporcionadas. Evita relleno, dramatización y afirmaciones absolutas.",
+    "No muestres razonamiento interno privado ni cadenas de pensamiento. Ofrece solo una explicación breve y verificable cuando sea útil.",
+    ageGroup === "junior"
+      ? "El usuario navega en el modo de 10 a 17 años. Mantén el contenido apropiado para su edad y no solicites contraseñas, claves, dirección ni otros datos personales."
+      : "Mantén un trato respetuoso y no solicites contraseñas ni datos personales innecesarios.",
+    "Búsqueda web: utiliza únicamente la información y los enlaces incluidos en el contexto de búsqueda. No inventes fuentes ni digas que visitaste páginas si no hay evidencia de ello.",
+    "Si hay fuentes concretas, puedes mencionar sus dominios y el panel de Kero mostrará los enlaces. Si no hay fuentes verificables, dilo.",
+  ].join("\n");
+
+  try {
+    const response = await fetch(GROQ_URL + "/openai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + lovableKey,
+        "X-Connection-Api-Key": groqKey,
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-oss-20b",
+        messages: [
+          { role: "system", content: system + webContext },
+          {
+            role: "user",
+            content: "Historial de esta conversación:\n" + (conversation || "(sin mensajes previos)")
+              + "\n\nPregunta actual:\n" + prompt,
+          },
+        ],
+        max_completion_tokens: 4096,
+        reasoning_effort: "medium",
+      }),
+    });
+
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 400);
+      console.error("Kero Agent gpt-oss-20b [" + response.status + "]: " + detail);
+      if (response.status === 429) {
+        return { ok: false, error: "gpt-oss-20b alcanzó su límite temporal. Inténtalo más tarde." };
+      }
+      if (response.status === 401 || response.status === 403) {
+        return { ok: false, error: "La conexión del modelo no autorizó la petición. Hay que revisar la configuración del proveedor." };
+      }
+      return { ok: false, error: "gpt-oss-20b no pudo responder (HTTP " + response.status + "). No se mostrará una respuesta inventada." };
+    }
+
+    const payload = await response.json() as {
+      choices?: Array<{ message?: { content?: string | Array<{ text?: string }> } }>;
+    };
+    const raw = payload.choices?.[0]?.message?.content;
+    const answer = typeof raw === "string"
+      ? raw.trim()
+      : Array.isArray(raw)
+        ? raw.map((part) => part.text ?? "").join("").trim()
+        : "";
+
+    if (!answer) {
+      return { ok: false, error: "gpt-oss-20b devolvió una respuesta vacía. Puedes volver a intentarlo." };
+    }
+
+    const searchAvailable = Boolean(webResult?.sources.length)
+      && !/no encontró un resumen instantáneo|no está configurada|no está disponible ahora/i.test(webResult?.answer ?? "");
+
+    return {
+      ok: true,
+      value: {
+        answer,
+        sources: webResult?.sources ?? [],
+        searched,
+        searchAvailable,
+      },
+    };
+  } catch (error) {
+    console.error("Kero Agent gpt-oss-20b request failed", error);
+    return { ok: false, error: "No se pudo conectar con gpt-oss-20b. Comprueba la conexión e inténtalo de nuevo." };
+  }
+}
+
 export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResult<T>> {
   const lovableKey = process.env["LOVABLE_API_KEY"];
   if (!lovableKey) return { ok: false, error: "Falta la credencial del gateway de Lovable en la configuración del servidor (LOVABLE_API_KEY)." };
