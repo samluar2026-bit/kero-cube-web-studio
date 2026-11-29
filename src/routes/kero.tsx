@@ -383,20 +383,28 @@ function KeroStudio() {
 
       patchKero(turnId, { status: "checking", files: result.value.files });
       let finalFiles = result.value.files;
-      let reviewSummary = "Revisión terminada.";
-      try {
-        const reviewed = await reviewFn({ data: { files: result.value.files } });
-        if (reviewed.ok) {
-          finalFiles = reviewed.value.files;
-          reviewSummary = reviewed.value.repaired
-            ? `Se encontraron y corrigieron ${reviewed.value.issues.length || "varios"} error(es): ${reviewed.value.issues.join("; ")}`
-            : "No se detectaron errores en la revisión del código.";
-        } else {
+      let reviewSummary = "Archivos generados y comprobación básica completada.";
+      // Returning every source file from a second AI call was adding another
+      // large generation after the website was already built. Review only
+      // compact projects; preserve larger builds instead of risking a timeout.
+      const reviewSize = result.value.files.reduce((total, file) => total + file.content.length, 0);
+      if (reviewSize <= 14_000) {
+        try {
+          const reviewed = await reviewFn({ data: { files: result.value.files } });
+          if (reviewed.ok) {
+            finalFiles = reviewed.value.files;
+            reviewSummary = reviewed.value.repaired
+              ? `Se encontraron y corrigieron ${reviewed.value.issues.length || "varios"} error(es): ${reviewed.value.issues.join("; ")}`
+              : "No se detectaron errores en la revisión del código.";
+          } else {
+            reviewSummary = "La revisión automática no pudo completarse. La web generada se conserva sin cambios.";
+          }
+        } catch (reviewError) {
+          console.error("Kero review failed", reviewError);
           reviewSummary = "La revisión automática no pudo completarse. La web generada se conserva sin cambios.";
         }
-      } catch (reviewError) {
-        console.error("Kero review failed", reviewError);
-        reviewSummary = "La revisión automática no pudo completarse. La web generada se conserva sin cambios.";
+      } else {
+        reviewSummary = "La web es extensa; se omitió la segunda generación de revisión para evitar demoras. Se conservaron todos los archivos generados.";
       }
 
       // Produce a usable React wrapper, without claiming a native React rewrite.
