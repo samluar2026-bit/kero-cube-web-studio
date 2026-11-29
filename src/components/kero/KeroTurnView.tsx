@@ -325,7 +325,7 @@ export function KeroTurnView({
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center bg-muted/30 px-4 text-center text-sm text-muted-foreground">
-                  Kero está preparando la vista previa…
+{status === "building" ? "Kero está generando la vista previa…" : "La vista previa aparecerá aquí cuando haya archivos web disponibles."}
                 </div>
               )}
             </div>
