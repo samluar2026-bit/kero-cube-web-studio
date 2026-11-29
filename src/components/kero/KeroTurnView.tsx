@@ -304,7 +304,8 @@ export function KeroTurnView({
 
         {turn.illustration && <IllustrationView illustration={turn.illustration} />}
 
-        <section className="w-full min-w-0 space-y-2 rounded-xl border bg-card p-3 shadow-card">
+        {(turn.buildStarted || Boolean(turn.files?.length)) && (
+          <section className="w-full min-w-0 space-y-2 rounded-xl border bg-card p-3 shadow-card">
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-semibold">Vista previa de tu web</p>
@@ -325,6 +326,7 @@ export function KeroTurnView({
               )}
             </div>
           </section>
+        )}
 
         {turn.summary && status !== "finishing" && <MessageResponse>{turn.summary}</MessageResponse>}
 
