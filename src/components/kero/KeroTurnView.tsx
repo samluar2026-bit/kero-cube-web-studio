@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, CircleX, ExternalLink, FileCode2, RotateCcw, Timer, ThumbsDown, ThumbsUp } from "lucide-react";
+import { AlertTriangle, Check, CircleX, ExternalLink, FileCode2, Image as ImageIcon, RotateCcw, Timer, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
@@ -67,7 +67,23 @@ function KeroComplexWorking() {
   );
 }
 
-function KeroStreamingResponse({ text }: { text: string }) {
+function KeroCanvasGenerating() {
+  return (
+    <div className="kero-canvas-status" role="status" aria-live="polite">
+      <span className="kero-canvas-mark" aria-hidden="true">
+        <KeroLogo className="h-11 w-11" eager />
+        <span className="kero-canvas-image-badge"><ImageIcon className="h-3.5 w-3.5" /></span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">Generando canvas</span>
+        <span className="block text-xs text-muted-foreground">Kero está construyendo la web según tu petición…</span>
+      </span>
+      <span className="kero-canvas-dots" aria-hidden="true"><i /><i /><i /></span>
+    </div>
+  );
+}
+
+function KeroStreamingResponse({ text, illuminated = false }: { text: string; illuminated?: boolean }) {
   const [visibleCount, setVisibleCount] = useState(0);
   const [complete, setComplete] = useState(false);
 
@@ -99,7 +115,7 @@ function KeroStreamingResponse({ text }: { text: string }) {
   }, [text]);
 
   return (
-    <div className={!complete ? "kero-response-shimmer" : undefined}>
+    <div className={`${!complete ? "kero-response-shimmer " : ""}${illuminated ? "kero-response-lit" : ""}`}>
       <MessageResponse
         className="kero-markdown-response"
         components={{
@@ -227,7 +243,7 @@ export function KeroTurnView({
         {status === "replying" && !turn.reply ? (
           <KeroWorking label="Kero está escribiendo…" />
         ) : (
-          turn.reply && <KeroStreamingResponse text={turn.reply} />
+          turn.reply && <KeroStreamingResponse text={turn.reply} illuminated={status === "building"} />
         )}
         {turn.reply && (
           <div className="flex items-center gap-2 pl-8 pt-1" aria-label="Valorar respuesta de Kero">
@@ -336,8 +352,7 @@ export function KeroTurnView({
               </ToolContent>
             </Tool>
 
-            {status === "building" &&
-              (plan.complex ? <KeroComplexWorking /> : <KeroWorking label="Kero está haciendo los archivos…" />)}
+            {status === "building" && <KeroCanvasGenerating /> }
 
             {turn.files && turn.files.length > 0 && (
               <ul className="divide-y overflow-hidden rounded-lg border bg-card">
