@@ -355,8 +355,9 @@ export const keroReview = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<GeminiResult<KeroReview>> => {
     const result = await generateJson<KeroReview>({
       kind: "smart",
-      thinkingLevel: "high",
-      maxOutputTokens: 48000,
+      // Static review returns every input file, so keep its budget bounded.
+      thinkingLevel: "medium",
+      maxOutputTokens: 8000,
       system: `${KERO_IDENTITY}
 
 Tu tarea: revisar los archivos terminados de una web antes de mostrarlos como finalizados.
