@@ -234,7 +234,7 @@ function Home() {
             <a href="#proceso" className="transition-colors hover:text-foreground">Cómo trabajamos</a>
           </nav>
           <div className="flex shrink-0 items-center gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setAgentOpen(true)} className="h-9 gap-1.5 px-2 text-xs sm:px-3 sm:text-sm">
+            <Button type="button" variant="outline" size="sm" onClick={() => setAgentOpen(true)} className="h-9 gap-1.5 border-[#B8D0F5] bg-white px-2 text-xs text-[#1256D8] shadow-sm hover:bg-[#EAF2FF] hover:text-[#0B47B5] sm:px-3 sm:text-sm">
               <BrainCircuit className="h-4 w-4 shrink-0" />
               <span>Agente inteligente</span>
             </Button>
@@ -472,7 +472,7 @@ function Home() {
         </div>
       )}
       <Dialog open={agentOpen} onOpenChange={setAgentOpen}>
-        <DialogContent className="agent-chat flex h-[92dvh] max-h-[820px] w-[calc(100vw-1rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl border border-border/80 bg-background p-0 shadow-2xl sm:h-[84vh]">
+        <DialogContent className="agent-chat flex h-[95dvh] max-h-[960px] w-[calc(100vw-0.5rem)] max-w-5xl flex-col gap-0 overflow-hidden rounded-2xl border border-[#B8D0F5] bg-[#F5F9FF] p-0 shadow-2xl sm:h-[90vh]">
           <DialogHeader className="agent-chat-header border-b px-4 py-4 pr-12 text-left sm:px-6">
             <div className="flex items-center gap-3">
               <AgentBrain active={agentBusy} />
