@@ -472,23 +472,23 @@ function Home() {
         </div>
       )}
       <Dialog open={agentOpen} onOpenChange={setAgentOpen}>
-        <DialogContent className="flex h-[88dvh] max-h-[760px] w-[calc(100vw-1rem)] max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:h-[82vh]">
-          <DialogHeader className="border-b px-4 py-4 pr-12 text-left sm:px-6">
+        <DialogContent className="agent-chat flex h-[92dvh] max-h-[820px] w-[calc(100vw-1rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl border border-border/80 bg-background p-0 shadow-2xl sm:h-[84vh]">
+          <DialogHeader className="agent-chat-header border-b px-4 py-4 pr-12 text-left sm:px-6">
             <div className="flex items-center gap-3">
               <AgentBrain active={agentBusy} />
               <div className="min-w-0">
                 <DialogTitle className="text-lg">Agente inteligente</DialogTitle>
                 <DialogDescription className="mt-1">
-                  Respuestas cuidadosas con gpt-oss-20b y búsqueda web cuando hace falta.
+                  Conversación natural con Gemini y búsqueda web verificada cuando hace falta.
                 </DialogDescription>
               </div>
               <span className="ml-auto hidden rounded-full border px-2.5 py-1 font-mono text-[10px] text-muted-foreground sm:inline-flex">
-                GPT-OSS-20B
+                GEMINI · WEB
               </span>
             </div>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
+          <div className="agent-chat-messages min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-5 sm:px-6" aria-live="polite">
             {agentTurns.length === 0 && (
               <div className="flex min-h-[250px] flex-col items-center justify-center px-4 text-center">
                 <AgentBrain />
@@ -544,8 +544,8 @@ function Home() {
             )}
           </div>
 
-          <form onSubmit={sendAgentMessage} className="border-t bg-background p-3 sm:p-4">
-            <div className="flex items-end gap-2 rounded-2xl border bg-card p-2 shadow-sm focus-within:ring-2 focus-within:ring-ring">
+          <form onSubmit={sendAgentMessage} className="agent-chat-composer border-t bg-background p-3 sm:p-4">
+            <div className="agent-chat-input flex items-end gap-2 rounded-2xl border bg-card p-2 shadow-sm focus-within:ring-2 focus-within:ring-ring">
               <textarea
                 value={agentPrompt}
                 onChange={(event) => setAgentPrompt(event.target.value)}
