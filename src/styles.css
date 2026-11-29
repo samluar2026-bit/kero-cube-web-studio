@@ -300,3 +300,50 @@
 @media (prefers-reduced-motion: reduce) {
   .kero-ghost { animation: none; }
 }
+
+
+/* Kero chat: estilos explícitos para las tablas Markdown renderizadas por Streamdown. */
+.kero-markdown-response table {
+  width: 100%;
+  margin-block: 0.75rem;
+  border-collapse: collapse;
+}
+.kero-markdown-response th,
+.kero-markdown-response th * {
+  color: oklch(0.43 0.19 255) !important;
+  font-weight: 700;
+}
+.kero-markdown-response td,
+.kero-markdown-response td * {
+  color: oklch(0.48 0.18 255) !important;
+}
+.kero-markdown-response th,
+.kero-markdown-response td {
+  border: 1px solid oklch(0.82 0.08 255);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+.kero-markdown-response th {
+  background: oklch(0.95 0.025 255);
+}
+.kero-markdown-response tr:nth-child(even) td {
+  background: oklch(0.975 0.012 255);
+}
+.dark .kero-markdown-response th,
+.dark .kero-markdown-response th * {
+  color: oklch(0.82 0.12 255) !important;
+}
+.dark .kero-markdown-response td,
+.dark .kero-markdown-response td * {
+  color: oklch(0.78 0.12 255) !important;
+}
+.dark .kero-markdown-response th,
+.dark .kero-markdown-response td {
+  border-color: oklch(0.38 0.08 255);
+}
+.dark .kero-markdown-response th {
+  background: oklch(0.25 0.04 255);
+}
+.dark .kero-markdown-response tr:nth-child(even) td {
+  background: oklch(0.22 0.025 255);
+}
