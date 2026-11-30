@@ -40,6 +40,48 @@ import { deleteConversation, listConversations, saveConversation, type StoredCon
 import { illustrationFromSvg, illustrationSvg, isIllustrationEditRequest, isIllustrationRequest } from "@/lib/kero-illustrations";
 import { publishCommunitySite, publicSiteUrl } from "@/lib/kero-community";
 
+function selectEditContext(files: KeroFile[], prompt: string) {
+  const maxFiles = 28;
+  const maxChars = 110_000;
+  const words = new Set((prompt.toLowerCase().match(/[a-záéíóúñ0-9_-]{3,}/g) ?? []).filter((word) => !["para", "con", "que", "una", "web", "quiero", "cambia", "agrega", "quita", "haz"].includes(word)));
+  const score = (file: KeroFile) => {
+    const path = file.path.toLowerCase();
+    let value = 0;
+    if (path === "index.html" || path.endsWith("/index.html")) value += 100;
+    if (/\.(css|scss)$/.test(path)) value += 35;
+    if (/\.(js|ts|jsx|tsx)$/.test(path)) value += 30;
+    if (/(main|app|style|global|index|config)/.test(path)) value += 18;
+    for (const word of words) if (path.includes(word)) value += 12;
+    return value;
+  };
+  const ordered = [...files].sort((a, b) => score(b) - score(a) || a.content.length - b.content.length);
+  const selected: KeroFile[] = [];
+  let used = 0;
+  for (const file of ordered) {
+    if (selected.length >= maxFiles) break;
+    if (used + file.content.length > maxChars) continue;
+    selected.push(file);
+    used += file.content.length;
+  }
+  return {
+    files: selected,
+    omittedPaths: files.filter((file) => !selected.some((item) => item.path === file.path)).map((file) => file.path),
+  };
+}
+
+function compactEditHistory(history: HistoryEntry[]): HistoryEntry[] {
+  const recent = history.slice(-8);
+  let remaining = 12_000;
+  const compacted: HistoryEntry[] = [];
+  for (const entry of [...recent].reverse()) {
+    if (remaining <= 0) break;
+    const text = entry.text.slice(-remaining);
+    compacted.unshift({ ...entry, text });
+    remaining -= text.length;
+  }
+  return compacted;
+}
+
 function refreshCredits(): number {
   if (typeof window === "undefined") return DAILY_CREDITS;
   const saved = parseCredits(localStorage.getItem(CREDITS_KEY));
@@ -366,12 +408,16 @@ function KeroStudio() {
   async function runBuild(turnId: string, prompt: string, history: HistoryEntry[], plan: KeroPlan) {
     patchKero(turnId, { status: "building", buildStarted: true });
     try {
+      const editingExisting = plan.operation === "edit" && Boolean(projectRef.current?.files.length);
+      const editContext = editingExisting && projectRef.current
+        ? selectEditContext(projectRef.current.files, prompt)
+        : null;
       const result = await buildFn({
         data: {
           prompt,
-          history,
+          history: editingExisting ? compactEditHistory(history) : history,
           plan: { name: plan.name, description: plan.description, features: plan.features, operation: plan.operation },
-          ...(plan.operation === "edit" && projectRef.current ? { currentFiles: projectRef.current.files.slice(0, 40) } : {}),
+          ...(editContext ? { currentFiles: editContext.files, omittedFilePaths: editContext.omittedPaths } : {}),
           useIcon: Boolean(iconRef.current),
           complex: plan.complex,
           secretNames: secretsRef.current.map((s) => s.name),
