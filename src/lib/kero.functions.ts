@@ -26,6 +26,7 @@ const planSchema = z.object({
   name: z.string().max(200),
   description: z.string().max(2000),
   features: z.array(z.string().max(300)).max(20),
+  operation: z.enum(["create", "edit"]).optional(),
 });
 
 function historyText(history: z.infer<typeof historySchema>) {
@@ -161,6 +162,7 @@ Tu tarea es dibujar una ilustración SVG ORIGINAL para la petición, no elegir u
 /* ---------- 2. Pensar y crear el plan ---------- */
 
 export type KeroPlan = {
+  operation: "create" | "edit";
   name: string;
   description: string;
   features: string[];
@@ -190,6 +192,7 @@ export const keroPlan = createServerFn({ method: "POST" })
         text: `Conversación previa:\n${historyText(data.history)}
 
 ${data.currentPlan ? `Plan actual de la web:\nNombre: ${data.currentPlan.name}\nDescripción: ${data.currentPlan.description}\n` : ""}
+Proyecto existente: ${data.currentPlan ? "SÍ" : "NO"}.
 Secretos ya guardados por el usuario: ${data.savedSecretNames.length ? data.savedSecretNames.join(", ") : "ninguno"}
 
 Petición del usuario:\n${data.prompt}
@@ -207,7 +210,7 @@ ${data.htmlContent ? `Contenido del archivo HTML adjunto (analízalo como texto;
       maxOutputTokens: 4096,
       system: `${KERO_IDENTITY}
 
-Tu tarea ahora: pensar bien la petición y crear el plan de la web. Interpreta con precisión lo que el usuario quiere y convierte sus requisitos explícitos en secciones y funciones concretas; no omitas detalles importantes ni inventes un diseño distinto.
+Tu tarea ahora: decide mediante razonamiento contextual si el usuario quiere editar la web actual o crear una web nueva. No uses listas de palabras clave, regex, frases prefijadas ni ejemplos programados para clasificar. Considera el mensaje actual, el historial y si existe un proyecto. Devuelve operation="edit" solo si quiere modificar la web existente; devuelve operation="create" si pide una web nueva o diferente. Sin proyecto existente, siempre "create". Después crea o actualiza el plan. Interpreta con precisión lo que el usuario quiere y convierte sus requisitos explícitos en secciones y funciones concretas; no omitas detalles importantes ni inventes un diseño distinto.
 - Prioriza una composición limpia y responsive para móvil, tablet y escritorio: nada debe salirse de la pantalla, quedar cortado, solaparse o tapar contenido. Evita anchos y alturas rígidos para bloques principales.
 - name: nombre de la web (si el usuario no dio uno, invéntalo acorde al negocio). Si ya hay plan y solo pide cambios, mantén el nombre salvo que pida cambiarlo.
 - description: 1 o 2 frases sobre qué es la web y para quién.
@@ -221,6 +224,7 @@ Tu tarea ahora: pensar bien la petición y crear el plan de la web. Interpreta c
       schema: {
         type: "OBJECT",
         properties: {
+          operation: { type: "STRING", enum: ["create", "edit"] },
           name: { type: "STRING" },
           description: { type: "STRING" },
           features: { type: "ARRAY", items: { type: "STRING" } },
@@ -242,6 +246,7 @@ Tu tarea ahora: pensar bien la petición y crear el plan de la web. Interpreta c
           },
         },
         required: [
+          "operation",
           "name",
           "description",
           "features",
@@ -266,7 +271,7 @@ Tu tarea ahora: pensar bien la petición y crear el plan de la web. Interpreta c
 /* ---------- 3. Hacer los archivos ---------- */
 
 export type KeroTouchNames = { search: string; code: string; read: string; browse: string };
-export type KeroBuild = { files: { path: string; content: string }[]; summary: string; touchNames: KeroTouchNames };
+export type KeroBuild = { files: { path: string; content: string }[]; deletePaths?: string[]; summary: string; touchNames: KeroTouchNames };
 
 export const keroBuild = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
@@ -275,7 +280,7 @@ export const keroBuild = createServerFn({ method: "POST" })
         prompt: z.string().min(1).max(6000),
         history: historySchema,
         plan: planSchema,
-        currentFiles: z.array(fileSchema).max(12).optional(),
+        currentFiles: z.array(fileSchema).max(40).optional(),
         useIcon: z.boolean(),
         complex: z.boolean().optional(),
         secretNames: z.array(z.string().max(100)).max(50),
@@ -283,11 +288,10 @@ export const keroBuild = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data }): Promise<GeminiResult<KeroBuild>> => {
-    const current = data.currentFiles?.length
-      ? `Archivos actuales de la web (modifícalos según la petición y devuelve TODOS los archivos completos):\n${data.currentFiles
-          .map((f) => `--- ${f.path} ---\n${f.content}`)
-          .join("\n\n")}`
-      : "Todavía no hay archivos: crea la web desde cero.";
+    const editing = data.plan.operation === "edit" && Boolean(data.currentFiles?.length);
+    const current = editing
+      ? `EDITAS la web existente. Devuelve SOLO archivos nuevos o modificados completos. No regeneres archivos sin cambios. Para eliminar alguno, incluye su ruta exacta en deletePaths. Archivos actuales:\n${data.currentFiles!.map((f) => `--- ${f.path} ---\n${f.content}`).join("\n\n")}`
+      : "Crea una web nueva desde cero.";
 
     const result = await generateJson<KeroBuild>({
       kind: "smart",
@@ -297,7 +301,7 @@ export const keroBuild = createServerFn({ method: "POST" })
       maxOutputTokens: data.complex ? 16000 : 10000,
       system: `${KERO_IDENTITY}
 
-Tu tarea ahora: escribir los archivos de la web siguiendo el plan y la petición original del usuario. La petición original tiene prioridad sobre decisiones de diseño genéricas: implementa los elementos, textos, colores, distribución e interacciones que el usuario haya pedido, sin reemplazarlos por una plantilla distinta.
+Tu tarea ahora: ${editing ? "modificar incrementalmente la web existente, preservando todo lo que no pidió cambiar y devolviendo solo archivos nuevos o modificados" : "crear una web nueva desde cero"}. La petición original tiene prioridad sobre decisiones de diseño genéricas: implementa los elementos, textos, colores, distribución e interacciones que el usuario haya pedido, sin reemplazarlos por una plantilla distinta.
 Reglas obligatorias de diseño y adaptación:
 - La web debe verse bien en móvil, tablet y escritorio. Diseña mobile-first y usa media queries cuando haga falta.
 - Evita scroll horizontal accidental, secciones cortadas, textos superpuestos, imágenes estiradas, botones fuera del viewport y elementos fijos que tapen contenido.
@@ -341,6 +345,7 @@ ${current}`,
               required: ["path", "content"],
             },
           },
+          deletePaths: { type: "ARRAY", items: { type: "STRING" } },
           summary: { type: "STRING" },
           touchNames: {
             type: "OBJECT",

@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, CircleX, ExternalLink, FileCode2, Image as ImageIcon, RotateCcw, Timer, ThumbsDown, ThumbsUp } from "lucide-react";
+import { AlertTriangle, Check, CircleX, ExternalLink, FileCode2, Image as ImageIcon, Pencil, RotateCcw, Timer, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
@@ -29,6 +29,7 @@ export type KeroTurn = {
   reactSeconds?: number;
   secretsResult?: "saved" | "skipped";
   buildStarted?: boolean;
+  edited?: boolean;
   files?: KeroFile[];
   touches?: KeroTouch[];
   touchesShown?: number;
@@ -67,7 +68,7 @@ function KeroComplexWorking() {
   );
 }
 
-function KeroCanvasGenerating() {
+function KeroCanvasGenerating({ editing = false }: { editing?: boolean }) {
   return (
     <div className="kero-canvas-status" role="status" aria-live="polite">
       <span className="kero-canvas-mark" aria-hidden="true">
@@ -75,8 +76,8 @@ function KeroCanvasGenerating() {
         <span className="kero-canvas-image-badge"><ImageIcon className="h-3.5 w-3.5" /></span>
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">Generando canvas</span>
-        <span className="block text-xs text-muted-foreground">Kero está construyendo la web según tu petición…</span>
+        <span className="block text-sm font-semibold">{editing ? "Editando tu web" : "Generando canvas"}</span>
+        <span className="block text-xs text-muted-foreground">{editing ? "Kero está actualizando la misma web y conservando lo demás…" : "Kero está construyendo la web según tu petición…"}</span>
       </span>
       <span className="kero-canvas-dots" aria-hidden="true"><i /><i /><i /></span>
     </div>
@@ -353,7 +354,7 @@ export function KeroTurnView({
               </ToolContent>
             </Tool>
 
-            {status === "building" && <KeroCanvasGenerating /> }
+            {status === "building" && <KeroCanvasGenerating editing={turn.plan?.operation === "edit"} /> }
 
             {turn.files && turn.files.length > 0 && (
               <ul className="divide-y overflow-hidden rounded-lg border bg-card">
@@ -420,6 +421,7 @@ export function KeroTurnView({
           </section>
         )}
 
+        {turn.edited && status === "done" && <div className="flex items-center gap-1.5 text-xs font-medium text-primary"><Pencil className="h-3.5 w-3.5" />Editado</div>}
         {turn.summary && status !== "finishing" && <MessageResponse>{turn.summary}</MessageResponse>}
 
         {status === "error" && turn.error && (

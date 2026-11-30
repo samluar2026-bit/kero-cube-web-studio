@@ -371,7 +371,7 @@ function KeroStudio() {
           prompt,
           history,
           plan: { name: plan.name, description: plan.description, features: plan.features },
-          ...(projectRef.current ? { currentFiles: projectRef.current.files.slice(0, 12) } : {}),
+          ...(plan.operation === "edit" && projectRef.current ? { currentFiles: projectRef.current.files.slice(0, 40) } : {}),
           useIcon: Boolean(iconRef.current),
           complex: plan.complex,
           secretNames: secretsRef.current.map((s) => s.name),
@@ -383,13 +383,37 @@ function KeroStudio() {
       }
 
       patchKero(turnId, { status: "checking", files: result.value.files });
+      const editing = plan.operation === "edit" && Boolean(projectRef.current?.files.length);
+      if (editing && projectRef.current) {
+        if (!result.value.files.length && !result.value.deletePaths?.length) {
+          patchKero(turnId, { status: "error", error: "Kero no devolvió cambios. La web anterior se conserva intacta." });
+          return;
+        }
+        const merged = new Map(projectRef.current.files.map((file) => [file.path, file]));
+        for (const file of result.value.files) {
+          if (!file.path || file.path.startsWith("/") || file.path.split("/").includes("..") || !file.content.trim()) {
+            patchKero(turnId, { status: "error", error: "La edición devolvió un archivo inválido. La web anterior se conserva intacta." });
+            return;
+          }
+          merged.set(file.path, file);
+        }
+        for (const path of result.value.deletePaths ?? []) {
+          if (path && !path.startsWith("/") && !path.split("/").includes("..")) merged.delete(path);
+        }
+        const mergedFiles = Array.from(merged.values());
+        if (!mergedFiles.some((file) => file.path === "index.html" || file.path.endsWith(".html"))) {
+          patchKero(turnId, { status: "error", error: "La edición no conservó el archivo principal. La web anterior se conserva intacta." });
+          return;
+        }
+        result.value.files = mergedFiles;
+      }
       let finalFiles = result.value.files;
-      let reviewSummary = "Archivos generados y comprobación básica completada.";
+      let reviewSummary = editing ? "Cambios aplicados a la web existente; los demás archivos se conservaron." : "Archivos generados y comprobación básica completada.";
       // Returning every source file from a second AI call was adding another
       // large generation after the website was already built. Review only
       // compact projects; preserve larger builds instead of risking a timeout.
       const reviewSize = result.value.files.reduce((total, file) => total + file.content.length, 0);
-      if (reviewSize <= 14_000) {
+      if (!editing && reviewSize <= 14_000) {
         try {
           const reviewed = await reviewFn({ data: { files: result.value.files } });
           if (reviewed.ok) {
@@ -405,14 +429,16 @@ function KeroStudio() {
           reviewSummary = "La revisión automática no pudo completarse. La web generada se conserva sin cambios.";
         }
       } else {
-        reviewSummary = "La web es extensa; se omitió la segunda generación de revisión para evitar demoras. Se conservaron todos los archivos generados.";
+        reviewSummary = editing
+          ? "Se omitió la regeneración de revisión para preservar los archivos que no cambiaron."
+          : "La web es extensa; se omitió la segunda generación de revisión para evitar demoras. Se conservaron todos los archivos generados.";
       }
 
       // Produce a usable React wrapper, without claiming a native React rewrite.
       const reactStartedAt = Date.now();
       patchKero(turnId, { status: "react", reactStartedAt, files: finalFiles });
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      finalFiles = prepareReactExport(finalFiles, plan.name, iconRef.current);
+      if (!editing) finalFiles = prepareReactExport(finalFiles, plan.name, iconRef.current);
       const reactSeconds = (Date.now() - reactStartedAt) / 1000;
       patchKero(turnId, { reactSeconds, files: finalFiles });
 
@@ -431,7 +457,7 @@ function KeroStudio() {
       }
       await new Promise((r) => setTimeout(r, 500));
 
-      patchKero(turnId, { status: "done", files: finalFiles, summary: `${result.value.summary} ${reviewSummary}`, reviewSummary });
+      patchKero(turnId, { status: "done", files: finalFiles, summary: `${result.value.summary} ${reviewSummary}`, reviewSummary, ...(editing ? { edited: true } : {}) });
       setPublishedUrl(null);
       setPublishError(null);
       setProject({ plan, files: finalFiles });
@@ -610,7 +636,7 @@ function KeroStudio() {
         return;
       }
 
-      const plan = planned.value;
+      const plan = { ...planned.value, operation: projectRef.current?.files.length ? planned.value.operation : "create" as const };
       if (plan.useAttachedIcon && image) setIcon(image);
       patchKero(keroId, { plan, thoughtSeconds });
 
