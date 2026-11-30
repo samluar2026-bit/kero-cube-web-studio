@@ -21,12 +21,12 @@ type GenerateOptions = {
 
 type Attempt<T> =
   | { ok: true; value: T }
-  | { ok: false; status: number; provider: ModelRef["provider"]; model: string; reason?: "missing_key" | "network" | "invalid_response"; truncated?: boolean };
+  | { ok: false; status: number; provider: ModelRef["provider"] | "lovable"; model: string; reason?: "missing_key" | "network" | "invalid_response"; truncated?: boolean };
 
 function describeFailures(failures: Extract<Attempt<never>, { ok: false }>[]): string {
   const groups = new Map<string, { provider: string; statuses: Set<number>; reasons: Set<string> }>();
   for (const failure of failures) {
-    const group = groups.get(failure.provider) ?? { provider: failure.provider === "gemini" ? "Gemini" : "Groq", statuses: new Set<number>(), reasons: new Set<string>() };
+    const group = groups.get(failure.provider) ?? { provider: failure.provider === "gemini" ? "Gemini" : failure.provider === "lovable" ? "Lovable AI Gateway" : "Groq", statuses: new Set<number>(), reasons: new Set<string>() };
     if (failure.status > 0) group.statuses.add(failure.status);
     if (failure.reason) group.reasons.add(failure.reason);
     groups.set(failure.provider, group);
@@ -699,7 +699,7 @@ async function callLovableAiGateway<T>(
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 400);
       console.error("Lovable AI Gateway " + model + " [" + response.status + "]: " + detail);
-      return { ok: false, status: response.status, provider: "groq", model: "lovable-ai/" + model };
+      return { ok: false, status: response.status, provider: "lovable", model };
     }
     const payload = await response.json() as {
       choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> }; finish_reason?: string }>;
@@ -708,10 +708,10 @@ async function callLovableAiGateway<T>(
     const output = typeof content === "string"
       ? content
       : (content ?? []).filter((part) => part.type === "text" && typeof part.text === "string").map((part) => part.text).join("");
-    return parse<T>(output ?? "", payload.choices?.[0]?.finish_reason === "length", { provider: "groq", model: "lovable-ai/" + model });
+    return parse<T>(output ?? "", payload.choices?.[0]?.finish_reason === "length", { provider: "lovable", model });
   } catch (error) {
     console.error("Lovable AI Gateway request failed", error);
-    return { ok: false, status: 0, provider: "groq", model: "lovable-ai/" + model, reason: "network" };
+    return { ok: false, status: 0, provider: "lovable", model, reason: "network" };
   } finally {
     clearTimeout(timeout);
   }
@@ -803,7 +803,7 @@ async function callModel<T>(ref: ModelRef, opts: GenerateOptions, lovableKey: st
   }
 }
 
-function parse<T>(text: string, truncated: boolean, ref: ModelRef): Attempt<T> {
+function parse<T>(text: string, truncated: boolean, ref: { provider: Attempt<never>["provider"]; model: string }): Attempt<T> {
   if (!text) return { ok: false, status: 502, provider: ref.provider, model: ref.model, reason: "invalid_response", truncated };
   try {
     return { ok: true, value: JSON.parse(text) as T };
