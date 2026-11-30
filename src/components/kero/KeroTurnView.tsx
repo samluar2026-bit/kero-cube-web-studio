@@ -20,7 +20,7 @@ import { IllustrationView } from "./IllustrationView";
 export type KeroTurn = {
   id: string;
   role: "kero";
-  status: "reading" | "replying" | "chat" | "searching" | "webResults" | "thinking" | "waiting" | "secrets" | "building" | "checking" | "react" | "finishing" | "done" | "paused" | "error";
+  status: "reading" | "replying" | "drawing" | "chat" | "searching" | "webResults" | "thinking" | "waiting" | "secrets" | "building" | "checking" | "react" | "finishing" | "done" | "paused" | "error";
   pausedFrom?: KeroTurn["status"];
   reply?: string;
   plan?: KeroPlan;
@@ -217,6 +217,7 @@ export function KeroTurnView({
         <span className="font-display text-sm font-bold">Kero</span>
       </div>
       <MessageContent className="w-full gap-4 pl-8">
+        {status === "drawing" && <KeroWorking label="Kero está dibujando tu ilustración SVG…" />}
         {status === "reading" && <KeroWorking label="Leyendo tu archivo HTML…" file />}
         {status === "searching" && (
           <div className="flex items-center gap-3 rounded-xl border bg-card px-3 py-3 shadow-card">
