@@ -207,7 +207,6 @@ ${data.htmlContent ? `Contenido del archivo HTML adjunto (analízalo como texto;
 
     const result = await generateJson<KeroPlan>({
       kind: "smart",
-      extendedFallback: Boolean(data.currentPlan),
       // Planning should be decisive; high-reasoning mode made this stage
       // disproportionately slow for a compact, fixed JSON plan.
       thinkingLevel: "medium",
