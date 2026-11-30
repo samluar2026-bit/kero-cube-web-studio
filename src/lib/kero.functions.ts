@@ -280,7 +280,8 @@ export const keroBuild = createServerFn({ method: "POST" })
         prompt: z.string().min(1).max(6000),
         history: historySchema,
         plan: planSchema,
-        currentFiles: z.array(fileSchema).max(40).optional(),
+        currentFiles: z.array(fileSchema).max(28).optional(),
+        omittedFilePaths: z.array(z.string().max(200)).max(40).optional(),
         useIcon: z.boolean(),
         complex: z.boolean().optional(),
         secretNames: z.array(z.string().max(100)).max(50),
@@ -290,7 +291,7 @@ export const keroBuild = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<GeminiResult<KeroBuild>> => {
     const editing = data.plan.operation === "edit" && Boolean(data.currentFiles?.length);
     const current = editing
-      ? `EDITAS la web existente. Devuelve SOLO archivos nuevos o modificados completos. No regeneres archivos sin cambios. Para eliminar alguno, incluye su ruta exacta en deletePaths. Archivos actuales:\n${data.currentFiles!.map((f) => `--- ${f.path} ---\n${f.content}`).join("\n\n")}`
+      ? `EDITAS la web existente. Devuelve SOLO archivos nuevos o modificados completos. No regeneres archivos sin cambios. Para eliminar alguno, incluye su ruta exacta en deletePaths. Se adjunta el contexto de los archivos más relevantes, con un límite para reducir consumo. Archivos actuales incluidos:\n${data.currentFiles!.map((f) => `--- ${f.path} ---\n${f.content}`).join("\n\n")}\n\n${data.omittedFilePaths?.length ? `Archivos existentes omitidos por el límite de contexto (NO los recrees ni los modifiques; se conservarán intactos):\n${data.omittedFilePaths.join("\n")}` : "No se omitieron archivos."}`
       : "Crea una web nueva desde cero.";
 
     const result = await generateJson<KeroBuild>({
