@@ -664,7 +664,7 @@ async function callLovableAiGateway<T>(
   const messages = [
     {
       role: "system",
-      content: opts.system + "\\n\\nResponde SOLO con un objeto JSON válido que siga este esquema: " + JSON.stringify(toJsonSchema(opts.schema)),
+      content: opts.system + "\n\nResponde SOLO con un objeto JSON válido que siga este esquema: " + JSON.stringify(toJsonSchema(opts.schema)),
     },
     {
       role: "user",
@@ -672,7 +672,7 @@ async function callLovableAiGateway<T>(
         "text" in part
           ? part.text
           : "[La imagen adjunta no se admite en este respaldo de texto.]",
-      ).join("\\n\\n"),
+      ).join("\n\n"),
     },
   ];
 
