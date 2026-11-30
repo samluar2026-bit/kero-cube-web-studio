@@ -384,53 +384,83 @@ function KeroStudio() {
 
       patchKero(turnId, { status: "checking", files: result.value.files });
       const editing = plan.operation === "edit" && Boolean(projectRef.current?.files.length);
+      let finalFiles = result.value.files;
+      let reviewSummary = editing ? "Cambios aplicados a la web existente; los demás archivos se conservaron." : "Archivos generados y comprobación básica completada.";
+      let mergedFiles: KeroFile[] | null = null;
       if (editing && projectRef.current) {
         if (!result.value.files.length && !result.value.deletePaths?.length) {
           patchKero(turnId, { status: "error", error: "Kero no devolvió cambios. La web anterior se conserva intacta." });
           return;
         }
         const merged = new Map(projectRef.current.files.map((file) => [file.path, file]));
+        const changedPaths = new Set<string>();
         for (const file of result.value.files) {
-          if (!file.path || file.path.startsWith("/") || file.path.split("/").includes("..") || !file.content.trim()) {
-            patchKero(turnId, { status: "error", error: "La edición devolvió un archivo inválido. La web anterior se conserva intacta." });
+          if (!file.path || file.path.startsWith("/") || file.path.split("/").includes("..") || !file.content.trim() || changedPaths.has(file.path)) {
+            patchKero(turnId, { status: "error", error: "La edición devolvió un archivo inválido o duplicado. La web anterior se conserva intacta." });
             return;
           }
+          changedPaths.add(file.path);
           merged.set(file.path, file);
         }
         for (const path of result.value.deletePaths ?? []) {
-          if (path && !path.startsWith("/") && !path.split("/").includes("..")) merged.delete(path);
+          if (!path || path.startsWith("/") || path.split("/").includes("..")) {
+            patchKero(turnId, { status: "error", error: "La edición devolvió una ruta de eliminación inválida. La web anterior se conserva intacta." });
+            return;
+          }
+          merged.delete(path);
         }
-        const mergedFiles = Array.from(merged.values());
+        mergedFiles = Array.from(merged.values());
         if (!mergedFiles.some((file) => file.path === "index.html" || file.path.endsWith(".html"))) {
           patchKero(turnId, { status: "error", error: "La edición no conservó el archivo principal. La web anterior se conserva intacta." });
           return;
         }
-        result.value.files = mergedFiles;
+        finalFiles = mergedFiles;
       }
-      let finalFiles = result.value.files;
-      let reviewSummary = editing ? "Cambios aplicados a la web existente; los demás archivos se conservaron." : "Archivos generados y comprobación básica completada.";
-      // Returning every source file from a second AI call was adding another
-      // large generation after the website was already built. Review only
-      // compact projects; preserve larger builds instead of risking a timeout.
-      const reviewSize = result.value.files.reduce((total, file) => total + file.content.length, 0);
-      if (!editing && reviewSize <= 14_000) {
+
+      // Revisar solo los archivos modificados en una edición: los archivos
+      // intactos nunca se envían al revisor ni se reemplazan por su respuesta.
+      const reviewFiles = editing ? result.value.files : finalFiles;
+      const reviewSize = reviewFiles.reduce((total, file) => total + file.content.length, 0);
+      const canReview = reviewFiles.length > 0 && reviewFiles.length <= 30 && reviewSize <= 14_000;
+      if (canReview) {
         try {
-          const reviewed = await reviewFn({ data: { files: result.value.files } });
+          const reviewed = await reviewFn({ data: { files: reviewFiles } });
           if (reviewed.ok) {
-            finalFiles = reviewed.value.files;
-            reviewSummary = reviewed.value.repaired
-              ? `Se encontraron y corrigieron ${reviewed.value.issues.length || "varios"} error(es): ${reviewed.value.issues.join("; ")}`
-              : "No se detectaron errores en la revisión del código.";
+            const returned = reviewed.value.files;
+            const expectedPaths = new Set(reviewFiles.map((file) => file.path));
+            const returnedPaths = new Set(returned.map((file) => file.path));
+            const validReview = returned.length === reviewFiles.length
+              && returnedPaths.size === expectedPaths.size
+              && returned.every((file) => expectedPaths.has(file.path) && Boolean(file.content?.trim()));
+            if (validReview) {
+              if (editing && mergedFiles) {
+                const reviewedByPath = new Map(returned.map((file) => [file.path, file]));
+                finalFiles = mergedFiles.map((file) => reviewedByPath.get(file.path) ?? file);
+              } else {
+                finalFiles = returned;
+              }
+              reviewSummary = reviewed.value.repaired
+                ? `La revisión encontró y corrigió ${reviewed.value.issues.length || "varios"} error(es): ${reviewed.value.issues.join("; ")}`
+                : "La revisión automática no detectó errores en los archivos revisados.";
+            } else {
+              reviewSummary = editing
+                ? "La revisión devolvió archivos incompletos o rutas distintas. Se conservaron los cambios originales y todos los archivos anteriores."
+                : "La revisión devolvió archivos incompletos o rutas distintas. Se conservaron los archivos generados sin aplicar esa respuesta.";
+            }
           } else {
-            reviewSummary = "La revisión automática no pudo completarse. La web generada se conserva sin cambios.";
+            reviewSummary = editing
+              ? "La revisión automática no pudo completarse. Se conservaron los cambios y los archivos anteriores sin alterarlos."
+              : "La revisión automática no pudo completarse. La web generada se conserva sin cambios.";
           }
         } catch (reviewError) {
           console.error("Kero review failed", reviewError);
-          reviewSummary = "La revisión automática no pudo completarse. La web generada se conserva sin cambios.";
+          reviewSummary = editing
+            ? "La revisión automática no pudo completarse. Se conservaron los cambios y los archivos anteriores sin alterarlos."
+            : "La revisión automática no pudo completarse. La web generada se conserva sin cambios.";
         }
       } else {
         reviewSummary = editing
-          ? "Se omitió la regeneración de revisión para preservar los archivos que no cambiaron."
+          ? "La edición se aplicó, pero sus archivos superan el límite de revisión automática. Los archivos no modificados se conservaron."
           : "La web es extensa; se omitió la segunda generación de revisión para evitar demoras. Se conservaron todos los archivos generados.";
       }
 
