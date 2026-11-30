@@ -56,6 +56,9 @@ export const keroReply = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<GeminiResult<KeroReply>> => {
     return generateJson<KeroReply>({
       kind: "fast",
+      // Existing projects in Build Mode may be edited. Keep the extended
+      // provider fallback scoped to that path, not ordinary chat or new builds.
+      extendedFallback: data.hasProject && data.mode === "build",
       thinkingLevel: "minimal",
       maxOutputTokens: 3072,
       system: `${KERO_IDENTITY}
