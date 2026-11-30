@@ -177,6 +177,22 @@ export function KeroTurnView({
     () => (turn.files?.length ? buildPreviewDoc(turn.files) : ""),
     [turn.files],
   );
+  const [previewWatermarkVisible, setPreviewWatermarkVisible] = useState(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      return window.localStorage.getItem("kero-preview-watermark-hidden-v1") !== "true";
+    } catch {
+      return true;
+    }
+  });
+  function hidePreviewWatermark() {
+    setPreviewWatermarkVisible(false);
+    try {
+      window.localStorage.setItem("kero-preview-watermark-hidden-v1", "true");
+    } catch {
+      // Keep it hidden for this session if persistent storage is unavailable.
+    }
+  }
   const [now, setNow] = useState(Date.now());
   const [feedback, setFeedback] = useState<"like" | "dislike" | null>(() => {
     if (typeof window === "undefined") return null;
@@ -418,6 +434,16 @@ export function KeroTurnView({
                 </div>
               )}
             </div>
+            <button
+              type="button"
+              onClick={hidePreviewWatermark}
+              aria-label="Ocultar marca decorativa KERO"
+              title="Ocultar"
+              tabIndex={previewWatermarkVisible ? 0 : -1}
+              className={`mx-auto block overflow-hidden text-2xl font-black tracking-[0.32em] text-muted-foreground/35 transition-all duration-500 ease-out hover:text-muted-foreground/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md ${previewWatermarkVisible ? "mt-2 max-h-10 translate-y-0 opacity-100" : "pointer-events-none mt-0 max-h-0 translate-y-2 opacity-0"}`}
+            >
+              KERO
+            </button>
           </section>
         )}
 
