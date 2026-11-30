@@ -248,7 +248,7 @@ export function KeroTurnView({
           turn.reply && <KeroStreamingResponse text={turn.reply} illuminated={status === "building"} />
         )}
         {turn.reply && (
-          <div className="flex items-center gap-2 pl-8 pt-1" aria-label="Valorar respuesta de Kero">
+          <div className="flex items-center gap-2 pt-1" aria-label="Valorar respuesta de Kero">
             <button
               type="button"
               onClick={() => chooseFeedback("like")}
