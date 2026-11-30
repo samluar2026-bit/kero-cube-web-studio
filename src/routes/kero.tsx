@@ -4,7 +4,7 @@ import { strToU8, zipSync } from "fflate";
 import { prepareReactExport } from "@/lib/kero-react-export";
 import { buildPreviewDoc } from "@/lib/kero-preview";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChefHat, Coins, Download, FileCode2, Globe, History as HistoryIcon, MessageSquare, Mic, Monitor, Pencil, Plus, Trash2, Wrench, X } from "lucide-react";
+import { ArrowLeft, ChefHat, Coins, FileCode2, Globe, History as HistoryIcon, MessageSquare, Mic, Monitor, Pencil, Plus, Trash2, Wrench, X } from "lucide-react";
 
 import { Conversation, ConversationContent, ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Message, MessageContent } from "@/components/ai-elements/message";
@@ -783,12 +783,6 @@ function KeroStudio() {
             <span className="text-muted-foreground">/110</span>
           </div>
 
-          {project && (
-            <Button variant="outline" size="sm" onClick={downloadProjectZip} title="Descargar código">
-              <Download className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Descargar</span>
-            </Button>
-          )}
-
           <SecretsDialog
             secrets={secrets}
             onAdd={(s) => setSecrets(mergeSecrets(secretsRef.current, [s]))}
@@ -999,6 +993,7 @@ Usa el botón + para adjuntar una imagen y preguntarle a Qwen Vision qué aparec
             onPublish={() => void handlePublish()}
             publishing={publishing}
             publishedUrl={publishedUrl}
+            onDownload={downloadProjectZip}
           />
         </section>
       </div>

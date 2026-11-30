@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, Code2, ExternalLink, Eye, FileCode2, Globe, RotateCw } from "lucide-react";
+import { Check, Code2, Download, ExternalLink, Eye, FileCode2, Globe, RotateCw } from "lucide-react";
 
 import { CodeBlock } from "@/components/ai-elements/code-block";
 import { KeroLogo } from "@/components/KeroLogo";
@@ -23,6 +23,7 @@ export function PreviewPanel({
   onPublish,
   publishing = false,
   publishedUrl = null,
+  onDownload,
 }: {
   name: string | null;
   files: KeroFile[];
@@ -32,6 +33,7 @@ export function PreviewPanel({
   onPublish?: () => void;
   publishing?: boolean;
   publishedUrl?: string | null;
+  onDownload?: () => void;
 }) {
   const [view, setView] = useState<"preview" | "code">("preview");
   const [selected, setSelected] = useState<string | null>(null);
@@ -71,6 +73,17 @@ export function PreviewPanel({
             <Code2 className="h-3.5 w-3.5" /> Archivos
           </button>
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onDownload}
+          disabled={!files.length || building}
+          title="Descargar tu web HTML"
+          aria-label="Descargar tu web HTML"
+          className="border-muted-foreground/20 bg-muted text-muted-foreground hover:bg-muted/80"
+        >
+          <Download className="mr-1 h-4 w-4" /> Descargar
+        </Button>
         <p className="hidden truncate text-sm font-medium sm:block">{name ?? "Sin web todavía"}</p>
         <div className="flex items-center gap-1">
           {onPublish && files.length > 0 && !building && (
