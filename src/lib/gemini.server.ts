@@ -646,7 +646,75 @@ export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResu
     console.warn(`Kero model ${ref.provider}/${ref.model} failed [${attempt.status}], trying next`);
     if (!shouldTryNextModel(attempt.status)) break;
   }
+  // Lovable AI Gateway is an additional last resort only for edits to an existing website.
+  // Reuse the project's server-side LOVABLE_API_KEY; never expose it to the browser.
+  if (opts.extendedFallback) {
+    const gatewayAttempt = await callLovableAiGateway<T>(opts, lovableKey);
+    if (gatewayAttempt.ok) return gatewayAttempt;
+    failures.push(gatewayAttempt);
+  }
   return { ok: false, error: describeFailures(failures) };
+}
+
+async function callLovableAiGateway<T>(
+  opts: GenerateOptions,
+  lovableKey: string,
+): Promise<Attempt<T>> {
+  const model = "google/gemini-3.7-flash";
+  const messages = [
+    {
+      role: "system",
+      content: opts.system + "\\n\\nResponde SOLO con un objeto JSON válido que siga este esquema: " + JSON.stringify(toJsonSchema(opts.schema)),
+    },
+    {
+      role: "user",
+      content: opts.parts.map((part) =>
+        "text" in part
+          ? part.text
+          : "[La imagen adjunta no se admite en este respaldo de texto.]",
+      ).join("\\n\\n"),
+    },
+  ];
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 28_000);
+  try {
+    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + lovableKey,
+        "Lovable-API-Key": lovableKey,
+        "X-Lovable-AIG-SDK": "vercel-ai-sdk",
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model,
+        messages,
+        temperature: 0.2,
+        max_tokens: opts.maxOutputTokens ?? 8192,
+        response_format: { type: "json_object" },
+      }),
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 400);
+      console.error("Lovable AI Gateway " + model + " [" + response.status + "]: " + detail);
+      return { ok: false, status: response.status, provider: "groq", model: "lovable-ai/" + model };
+    }
+    const payload = await response.json() as {
+      choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> }; finish_reason?: string }>;
+    };
+    const content = payload.choices?.[0]?.message?.content;
+    const output = typeof content === "string"
+      ? content
+      : (content ?? []).filter((part) => part.type === "text" && typeof part.text === "string").map((part) => part.text).join("");
+    return parse<T>(output ?? "", payload.choices?.[0]?.finish_reason === "length", { provider: "groq", model: "lovable-ai/" + model });
+  } catch (error) {
+    console.error("Lovable AI Gateway request failed", error);
+    return { ok: false, status: 0, provider: "groq", model: "lovable-ai/" + model, reason: "network" };
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 async function callModel<T>(ref: ModelRef, opts: GenerateOptions, lovableKey: string): Promise<Attempt<T>> {
