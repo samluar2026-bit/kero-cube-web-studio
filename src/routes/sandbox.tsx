@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
-  ArrowLeft, Blocks, Braces, Check, ChevronRight, Code2, Download, FileCode2,
+  ArrowLeft, Blocks, Braces, Check, ChevronRight, Code2, FileCode2,
   FileJson, FileType2, Folder, Play, Plus, RefreshCw, Smartphone,
   Monitor, Terminal, Zap
 } from "lucide-react";
@@ -201,18 +201,6 @@ ReactDOM.createRoot(document.getElementById("root")).render(<RootComponent />);
     setRunKey((value) => value + 1);
   }
 
-  function downloadHtml() {
-    const blob = new Blob([previewDocument], { type: "text/html;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "mi-web-kero.html";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-  }
-
   function resetProject() {
     setFiles(starterFiles);
     setActiveFile("App.tsx");
@@ -276,21 +264,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(<RootComponent />);
             </div>
             <div className="grid flex-1 grid-cols-[116px_minmax(0,1fr)] sm:grid-cols-[150px_minmax(0,1fr)]">
               <aside className="border-r border-[#e7edf5] bg-[#f8faff] p-2">
-                <div className="flex items-center justify-between gap-1 px-2 py-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#8a98ac]">Archivos</p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={downloadHtml}
-                    disabled={!running}
-                    title="Descargar tu web HTML"
-                    aria-label="Descargar tu web HTML"
-                    className="h-7 border-[#d8e0ea] bg-[#f1f3f5] px-2 text-[10px] text-[#64748b] hover:bg-[#e7ebef]"
-                  >
-                    <Download className="mr-1 h-3 w-3" /> Descargar
-                  </Button>
-                </div>
+                <p className="px-2 py-2 text-[10px] font-bold uppercase tracking-[.14em] text-[#8a98ac]">Archivos</p>
                 {(Object.keys(files) as FileName[]).map((file) => {
                   const Icon = fileMeta[file].icon;
                   return <button key={file} type="button" onClick={() => setActiveFile(file)} className={`mb-1 flex w-full items-center gap-2 rounded-lg px-2 py-2.5 text-left text-xs transition ${activeFile === file ? "bg-[#e7f0ff] font-semibold text-[#155bd5]" : "text-[#53637a] hover:bg-[#edf3fa]"}`}><Icon className="h-4 w-4 shrink-0" /><span className="truncate">{file}</span></button>;

@@ -23,7 +23,6 @@ export function PreviewPanel({
   onPublish,
   publishing = false,
   publishedUrl = null,
-  onDownload,
 }: {
   name: string | null;
   files: KeroFile[];
@@ -33,7 +32,6 @@ export function PreviewPanel({
   onPublish?: () => void;
   publishing?: boolean;
   publishedUrl?: string | null;
-  onDownload?: () => void;
 }) {
   const [view, setView] = useState<"preview" | "code">("preview");
   const [selected, setSelected] = useState<string | null>(null);
@@ -41,6 +39,19 @@ export function PreviewPanel({
 
   const doc = useMemo(() => buildPreviewDoc(files, { iconDataUrl, secrets }), [files, iconDataUrl, secrets]);
   const current = files.find((f) => f.path === selected) ?? files[0];
+
+  function downloadHtml() {
+    if (!doc) return;
+    const blob = new Blob([doc], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${(name ?? "kero-web").toLowerCase().replace(/[^a-z0-9_-]/g, "-") || "kero-web"}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   function openInTab() {
     const url = URL.createObjectURL(new Blob([doc], { type: "text/html" }));
@@ -72,18 +83,18 @@ export function PreviewPanel({
           >
             <Code2 className="h-3.5 w-3.5" /> Archivos
           </button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={downloadHtml}
+            disabled={!doc || building}
+            title="Descargar tu web HTML"
+            aria-label="Descargar tu web HTML"
+            className="border-muted-foreground/20 bg-muted text-muted-foreground hover:bg-muted/80"
+          >
+            <Download className="mr-1 h-4 w-4" /> Descargar
+          </Button>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onDownload}
-          disabled={!files.length || building}
-          title="Descargar tu web HTML"
-          aria-label="Descargar tu web HTML"
-          className="border-muted-foreground/20 bg-muted text-muted-foreground hover:bg-muted/80"
-        >
-          <Download className="mr-1 h-4 w-4" /> Descargar
-        </Button>
         <p className="hidden truncate text-sm font-medium sm:block">{name ?? "Sin web todavía"}</p>
         <div className="flex items-center gap-1">
           {onPublish && files.length > 0 && !building && (

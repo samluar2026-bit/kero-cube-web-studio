@@ -993,7 +993,6 @@ Usa el botón + para adjuntar una imagen y preguntarle a Qwen Vision qué aparec
             onPublish={() => void handlePublish()}
             publishing={publishing}
             publishedUrl={publishedUrl}
-            onDownload={downloadProjectZip}
           />
         </section>
       </div>
