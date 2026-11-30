@@ -370,7 +370,7 @@ function KeroStudio() {
         data: {
           prompt,
           history,
-          plan: { name: plan.name, description: plan.description, features: plan.features },
+          plan: { name: plan.name, description: plan.description, features: plan.features, operation: plan.operation },
           ...(plan.operation === "edit" && projectRef.current ? { currentFiles: projectRef.current.files.slice(0, 40) } : {}),
           useIcon: Boolean(iconRef.current),
           complex: plan.complex,
@@ -624,6 +624,7 @@ function KeroStudio() {
                   name: currentPlan.name,
                   description: currentPlan.description,
                   features: currentPlan.features,
+                  operation: currentPlan.operation,
                 },
               }
             : {}),
