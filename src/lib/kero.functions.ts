@@ -204,6 +204,7 @@ ${data.htmlContent ? `Contenido del archivo HTML adjunto (analízalo como texto;
 
     const result = await generateJson<KeroPlan>({
       kind: "smart",
+      extendedFallback: Boolean(data.currentPlan),
       // Planning should be decisive; high-reasoning mode made this stage
       // disproportionately slow for a compact, fixed JSON plan.
       thinkingLevel: "medium",
@@ -296,6 +297,7 @@ export const keroBuild = createServerFn({ method: "POST" })
 
     const result = await generateJson<KeroBuild>({
       kind: "smart",
+      extendedFallback: editing,
       thinkingLevel: "minimal",
       // Bound generation time and avoid requesting huge outputs that often
       // get truncated or time out at the provider gateway.

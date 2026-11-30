@@ -15,6 +15,8 @@ type GenerateOptions = {
   schema: Record<string, unknown>;
   thinkingLevel: "minimal" | "low" | "medium" | "high";
   maxOutputTokens?: number;
+  /** Retry remaining configured models for existing-web edits after provider failures. */
+  extendedFallback?: boolean;
 };
 
 type Attempt<T> =
@@ -631,7 +633,11 @@ export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResu
   const primary = available.find((item) => item.provider === "gemini");
   const fallbackId = opts.kind === "fast" ? "openai/gpt-oss-20b" : "openai/gpt-oss-120b";
   const fallback = available.find((item) => item.provider === "groq" && item.model === fallbackId);
-  const attempts = [primary, fallback].filter((item): item is ModelRef => Boolean(item));
+  // Existing-web edits may carry more context. If a provider/gateway returns
+  // an outage, try the remaining configured models before failing the edit.
+  const attempts = opts.extendedFallback
+    ? available
+    : [primary, fallback].filter((item): item is ModelRef => Boolean(item));
   const failures: Extract<Attempt<never>, { ok: false }>[] = [];
   for (const ref of attempts) {
     const attempt = await callModel<T>(ref, opts, lovableKey);
