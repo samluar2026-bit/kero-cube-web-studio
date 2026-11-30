@@ -49,7 +49,7 @@ export function IllustrationView({ illustration }: { illustration: KeroIllustrat
         </div>
       </div>
       <img src={illustration.dataUrl} alt={`Ilustración de ${illustration.title}`} width={720} height={480} className="aspect-[3/2] w-full rounded object-contain" />
-      <span className="font-mono text-[11px] text-muted-foreground">SVG · 0 créditos</span>
+      <span className="font-mono text-[11px] text-muted-foreground">SVG original · 0 créditos Kero · usa cuota del modelo</span>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-5xl p-4 pt-12">

@@ -417,12 +417,12 @@ async function searchDuckDuckGoHtml(prompt: string): Promise<GroundedWebResult |
     const html = await response.text();
     const titlePattern = /<a\b[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
     const snippets = [...html.matchAll(/<a\b[^>]*class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi)]
-      .map((match) => decodeSearchHtml(match[1]));
+      .map((match) => decodeSearchHtml(match[1] ?? ""));
     const sources: GroundedWebSource[] = [];
     const seen = new Set<string>();
     let match: RegExpExecArray | null;
     while ((match = titlePattern.exec(html)) && sources.length < 8) {
-      let uri = match[1].replace(/&amp;/g, "&");
+      let uri = (match[1] ?? "").replace(/&amp;/g, "&");
       try {
         const parsed = new URL(uri, "https://html.duckduckgo.com");
         if (parsed.hostname.endsWith("duckduckgo.com")) {
@@ -434,7 +434,7 @@ async function searchDuckDuckGoHtml(prompt: string): Promise<GroundedWebResult |
         const finalUrl = new URL(uri);
         if (!["http:", "https:"].includes(finalUrl.protocol) || finalUrl.hostname.endsWith("duckduckgo.com") || seen.has(uri)) continue;
         seen.add(uri);
-        const title = decodeSearchHtml(match[2]) || finalUrl.hostname;
+        const title = decodeSearchHtml(match[2] ?? "") || finalUrl.hostname;
         const snippet = snippets[sources.length] || "";
         sources.push({
           title: snippet ? title + " · " + snippet : title,

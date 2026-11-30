@@ -1,5 +1,4 @@
 # Kero — mejoras actuales
-- [ ] Acomodar Kero IA y Webs publicadas sin superposiciones.
-- [ ] Ilustraciones SVG locales variables, ampliación y descarga PNG sin créditos de IA.
-- [ ] Exportación React/JSX real con logo fantasmal y duración medida.
-- [ ] Corregir errores existentes, comprobar historial y probar los flujos modificados.
+- [ ] Mostrar canvas, revisión, React/JSX y toques finales arriba, conservando sus efectos.
+- [ ] Sustituir ilustraciones prediseñadas por SVG originales y editables generados por Kero, con ampliación y PNG.
+- [ ] Corregir errores existentes y comprobar los flujos modificados.

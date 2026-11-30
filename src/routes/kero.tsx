@@ -32,12 +32,12 @@ import { useAgeGuard } from "@/hooks/use-age-guard";
 import { MAX_ICON_BYTES, MAX_MESSAGE_CHARS, buildHistory, splitDataUrl, type HistoryEntry } from "@/lib/kero-chat";
 import { CREDITS_KEY, DAILY_CREDITS, nextReset, parseCredits, refresh, spend, readBlackFridayBonus, spendBlackFridayBonus } from "@/lib/kero-credits";
 import { deriveTouches } from "@/lib/kero-touches";
-import { keroBuild, keroPlan, keroReply, keroReview, keroVisionReply, keroWebSearch, type KeroPlan } from "@/lib/kero.functions";
+import { keroBuild, keroIllustration, keroPlan, keroReply, keroReview, keroVisionReply, keroWebSearch, type KeroPlan } from "@/lib/kero.functions";
 import type { KeroFile } from "@/lib/kero-preview";
 import { loadSecrets, mergeSecrets, saveSecrets, secretsToRecord, type KeroSecret } from "@/lib/kero-secrets";
 import { cn } from "@/lib/utils";
 import { deleteConversation, listConversations, saveConversation, type StoredConversation } from "@/lib/kero-history";
-import { createKeroIllustration, editKeroIllustration, isIllustrationEditRequest, isIllustrationRequest } from "@/lib/kero-illustrations";
+import { illustrationFromSvg, illustrationSvg, isIllustrationEditRequest, isIllustrationRequest } from "@/lib/kero-illustrations";
 import { publishCommunitySite, publicSiteUrl } from "@/lib/kero-community";
 
 function refreshCredits(): number {
@@ -145,6 +145,7 @@ function KeroStudio() {
   const planFn = useServerFn(keroPlan);
   const buildFn = useServerFn(keroBuild);
   const reviewFn = useServerFn(keroReview);
+  const illustrationFn = useServerFn(keroIllustration);
 
   const [turns, setTurns] = useState<Turn[]>([]);
   const [conversationId, setConversationId] = useState(() => newId());
@@ -232,7 +233,7 @@ function KeroStudio() {
       if (active) {
         const restoredTurns = (active.turns as Turn[]).map((turn) => {
           if (turn.role !== "kero") return turn;
-          if (["reading", "replying", "searching", "thinking", "waiting", "secrets", "building", "checking", "react", "finishing"].includes(turn.status)) {
+          if (["reading", "replying", "drawing", "searching", "thinking", "waiting", "secrets", "building", "checking", "react", "finishing"].includes(turn.status)) {
             return { ...turn, pausedFrom: turn.status, status: "paused" as const };
           }
           return turn;
@@ -291,7 +292,7 @@ function KeroStudio() {
     persistCurrentConversation();
     const restoredTurns = (record.turns as Turn[]).map((turn) => {
       if (turn.role !== "kero") return turn;
-      if (["reading", "replying", "searching", "thinking", "waiting", "secrets", "building", "checking", "react", "finishing"].includes(turn.status)) {
+      if (["reading", "replying", "drawing", "searching", "thinking", "waiting", "secrets", "building", "checking", "react", "finishing"].includes(turn.status)) {
         return { ...turn, pausedFrom: turn.status, status: "paused" as const };
       }
       return turn;
@@ -480,36 +481,28 @@ function KeroStudio() {
     setBusy(true);
 
     try {
-      if (!image && isIllustrationEditRequest(prompt)) {
-        const previousIllustration = [...turnsRef.current]
-          .reverse()
-          .find((turn): turn is KeroTurn => turn.role === "kero" && turn.id !== keroId && Boolean(turn.illustration))?.illustration;
-        if (previousIllustration) {
-          const edited = editKeroIllustration(previousIllustration, prompt);
-          if (edited) {
-            patchKero(keroId, {
-              status: "chat",
-              reply: "He actualizado la ilustración anterior con ese cambio. Puedes seguir pidiéndome ajustes.",
-              illustration: edited,
-            });
-            return;
-          }
-          patchKero(keroId, {
-            status: "chat",
-            reply: "Encontré tu ilustración anterior, pero todavía no tengo una edición local para ese cambio. Por ahora puedo añadir o quitar huesos, poner un sombrero o agregar gafas.",
-          });
+      const previousIllustration = !image && isIllustrationEditRequest(prompt) && !/\b(web|sitio|página|pagina)\b/i.test(prompt)
+        ? [...turnsRef.current].reverse().find((turn): turn is KeroTurn => turn.role === "kero" && turn.id !== keroId && Boolean(turn.illustration))?.illustration
+        : undefined;
+      if (!image && (isIllustrationRequest(prompt) || previousIllustration)) {
+        patchKero(keroId, { status: "drawing" });
+        const result = await illustrationFn({ data: {
+          prompt,
+          ...(previousIllustration ? { currentSvg: illustrationSvg(previousIllustration) } : {}),
+        } });
+        if (!result.ok) {
+          patchKero(keroId, { status: "error", error: result.error });
           return;
         }
-      }
-
-      if (!image && isIllustrationRequest(prompt)) {
+        const illustration = illustrationFromSvg(result.value.title, result.value.svg);
+        if (!illustration) {
+          patchKero(keroId, { status: "error", error: "El SVG recibido está incompleto o contiene elementos no permitidos. Puedes reintentarlo." });
+          return;
+        }
         patchKero(keroId, {
-          status: "chat",
-          reply: "Prepararé una ilustración SVG según el tema y los detalles de tu pedido, sin créditos de IA. Es un dibujo vectorial, no una fotografía.",
+          status: "chat", illustration,
+          reply: previousIllustration ? "He editado tu ilustración según el cambio solicitado." : "He creado una ilustración SVG original según tu petición. Puedes ampliarla, descargarla o pedirme cambios.",
         });
-        await new Promise((resolve) => setTimeout(resolve, 350));
-        const illustration = createKeroIllustration(prompt);
-        patchKero(keroId, illustration ? { illustration } : { reply: "Todavía no puedo dibujar ese tema localmente. Puedo crear animales, flores, árboles, montañas, una casa, un robot o una taza de café, con fondo de noche, mar o campo. No usaré una imagen distinta a la que pediste." });
         return;
       }
 

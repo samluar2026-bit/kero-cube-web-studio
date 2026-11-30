@@ -33,6 +33,8 @@ use the editor.
 - Age gate rules (minimum age, adult threshold, validation) live only in `src/lib/age-gate.ts` and are covered by `src/test/age-gate.test.ts`; why: one source of truth for who may enter.
 - `/` is the age-gate welcome screen and `/inicio` is the main site; `/inicio` redirects to `/` when the browser session has no accepted age.
 
-- Local illustrations stay browser-only SVG with client-side PNG export; why: no paid image calls or hidden credit consumption.
+- Illustrations are original SVG code from the connected text model, validated as inert vector geometry in the browser and exported locally as PNG; why: avoid templates and image-generation charges while disclosing normal model quota.
 - React export is a sandboxed JSX wrapper around the generated HTML, not a native React rewrite; why: preserve the site's behavior and describe the deliverable honestly.
 - The studio's community link lives in the wrapping header, not a draggable overlay; why: keep navigation accessible on tablets.
+
+- Active work indicators render before the reply and plan within each Kero turn; why: keep ongoing work visible above its output without overlays.
