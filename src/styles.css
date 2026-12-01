@@ -619,3 +619,32 @@
   .kero-canvas-status { animation: none; }
   .kero-canvas-mark::after, .kero-canvas-dots i { animation: none; }
 }
+
+
+/* Continuous, slow white light sweep for the live web-search card. */
+@keyframes kero-search-glow-sweep {
+  0% { transform: translateX(-160%) skewX(-16deg); opacity: 0; }
+  18% { opacity: 0.5; }
+  58% { opacity: 0.35; }
+  100% { transform: translateX(260%) skewX(-16deg); opacity: 0; }
+}
+.kero-search-glow {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-color: color-mix(in oklab, var(--primary) 28%, var(--border));
+}
+.kero-search-glow::after {
+  position: absolute;
+  z-index: -1;
+  inset: -35% auto -35% -45%;
+  width: 32%;
+  content: "";
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, oklch(1 0 0 / 72%), transparent);
+  filter: blur(9px);
+  animation: kero-search-glow-sweep 4.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kero-search-glow::after { animation: none; opacity: 0; }
+}
