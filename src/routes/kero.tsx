@@ -161,10 +161,9 @@ function requestsWebSearch(prompt: string): boolean {
   // Crear una web, app o juego no es una petición de búsqueda.
   // La palabra "web" por sí sola nunca activa el buscador.
   const buildIntent = /\b(?:haz|hazme|hacer|crea|creame|crear|construye|construir|disena|disenar|programa|programar|desarrolla|desarrollar|quiero|necesito|prepara|arma)\b[\s\S]{0,55}\b(?:web|sitio|pagina|juego|app|aplicacion)\b/.test(text);
-  const explicitResearch = /\b(?:busca|buscar|buscame|investiga|investigar|consulta|consultar|averigua|localiza|encuentra|verifica|comprueba)\b[\s\S]{0,45}\b(?:en internet|en la web|fuentes|informacion|noticias|datos|sobre)\b/.test(text);
   const directSearch = /\b(busca(?:r|me|nos|n|ndo|queda)?|investiga(?:r|cion)?|consulta(?:r)?|averigua|localiza|encuentra|verifica|comprueba)\b/.test(text);
 
-  return explicitResearch || (directSearch && !buildIntent);
+  return directSearch && !buildIntent;
 }
 
 function asksAboutAttachedImage(prompt: string): boolean {
