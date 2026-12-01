@@ -2,6 +2,7 @@
 // silently move to the next available model; the user only sees an error if every model fails.
 import { GatewayError, streamChatCompletion } from "@lovable.dev/ai-gateway";
 import { modelChain, shouldTryNextModel, type ModelRef } from "./model-chain";
+import { searchKeroWebImages, type KeroWebImage } from "./kero-web-images";
 
 const GEMINI_URL = "https://connector-gateway.lovable.dev/udc_google_ai_studio";
 const GROQ_URL = "https://connector-gateway.lovable.dev/udc_groq";
@@ -52,7 +53,7 @@ function describeFailures(failures: Extract<Attempt<never>, { ok: false }>[]): s
 
 
 export type GroundedWebSource = { title: string; uri: string; domain: string };
-export type GroundedWebResult = { answer: string; sources: GroundedWebSource[]; queries: string[] };
+export type GroundedWebResult = { answer: string; sources: GroundedWebSource[]; queries: string[]; images: KeroWebImage[] };
 
 /** Free DuckDuckGo Instant Answer fallback. This is not a full SERP API. */
 async function searchDuckDuckGoInstant(prompt: string): Promise<GroundedWebResult | null> {
@@ -105,53 +106,48 @@ function duckDuckGoSearchLink(prompt: string, message: string): GroundedWebResul
 
 /** Runs a real Google Search-grounded Gemini request and returns only provider-supplied source URLs. */
 export async function generateGroundedWebAnswer(prompt: string, conversation: string): Promise<GeminiResult<GroundedWebResult>> {
-  // Try DuckDuckGo's free Instant Answer endpoint before spending any Gemini quota.
-  // It provides summaries for supported topics, not a complete list of web search results.
-  const instantAnswer = await searchDuckDuckGoInstant(prompt);
-  if (instantAnswer) return { ok: true, value: instantAnswer };
-
+  const imagesPromise = searchKeroWebImages(prompt);
   const lovableKey = process.env["LOVABLE_API_KEY"];
   const googleKey = process.env["UDC_GOOGLE_AI_STUDIO_API_KEY"];
-  if (!lovableKey || !googleKey) return { ok: true, value: duckDuckGoSearchLink(prompt, "DuckDuckGo no encontró un resumen instantáneo para esta consulta y la conexión de búsqueda con IA no está configurada. Puedes abrir la búsqueda completa directamente en DuckDuckGo.") };
   const failures: Extract<Attempt<never>, { ok: false }>[] = [];
-  for (const ref of modelChain("smart").filter((item) => item.provider === "gemini")) {
-    const headers = { "Content-Type": "application/json", Authorization: "Bearer " + lovableKey, "X-Connection-Api-Key": googleKey };
-    try {
-      const response = await fetch(GEMINI_URL + "/v1beta/models/" + ref.model + ":generateContent", {
-        method: "POST", headers,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: "Eres Kero, un asistente que investiga en la web. Usa Google Search para buscar información actual y responder en español. Prioriza fuentes oficiales, fiables y recientes. Lee y compara varias fuentes cuando sea útil. Escribe una respuesta completa y clara, con el nivel de detalle que pida la pregunta; para noticias, indica fechas y separa hechos confirmados de información todavía incierta. No inventes datos ni enlaces. No devuelvas JSON ni bloques de código. Las fuentes verificadas se mostrarán por separado en la interfaz." }] },
-          contents: [{ role: "user", parts: [{ text: "Contexto de la conversación:\n" + conversation + "\n\nPetición de búsqueda:\n" + prompt }] }],
-          tools: [{ google_search: {} }],
-          generationConfig: { maxOutputTokens: 4096, thinkingConfig: ref.model.startsWith("gemini-2.5") ? { thinkingBudget: 4096 } : { thinkingLevel: "medium" } }
-        })
-      });
-      if (!response.ok) {
-        console.error("Gemini web search " + ref.model + " [" + response.status + "]: " + (await response.text()).slice(0, 500));
-        failures.push({ ok: false, status: response.status, provider: "gemini", model: ref.model });
-        if (!shouldTryNextModel(response.status)) break;
-        continue;
-      }
-      const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> }; groundingMetadata?: { groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>; webSearchQueries?: string[] } }> };
-      const candidate = payload.candidates?.[0];
-      const answer = (candidate?.content?.parts ?? []).filter((part) => !part.thought && typeof part.text === "string").map((part) => part.text).join("").trim();
-      const seen = new Set<string>();
-      const sources = (candidate?.groundingMetadata?.groundingChunks ?? []).map((chunk) => chunk.web)
-        .filter((web): web is { uri: string; title?: string } => Boolean(web?.uri && /^https?:\/\//i.test(web.uri)))
-        .filter((web) => { if (seen.has(web.uri)) return false; seen.add(web.uri); return true; })
-        .map((web) => {
-          let domain = web.uri;
-          try { domain = new URL(web.uri).hostname.replace(/^www\./, ""); } catch { /* keep provider URL as fallback text */ }
-          return { title: web.title?.trim() || domain, uri: web.uri, domain };
+
+  if (lovableKey && googleKey) {
+    for (const ref of modelChain("smart").filter((item) => item.provider === "gemini")) {
+      try {
+        const response = await fetch(GEMINI_URL + "/v1beta/models/" + ref.model + ":generateContent", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + lovableKey, "X-Connection-Api-Key": googleKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: "Eres Kero, un asistente de investigación serio, natural y explicativo. Responde en español con respuestas completas, maduras y claras. No uses emojis decorativos. Usa Google Search para obtener información actual, prioriza fuentes primarias, oficiales y fiables, contrasta datos y distingue hechos confirmados de incertidumbre. No inventes datos, citas ni enlaces. Devuelve texto normal, no JSON." }] },
+            contents: [{ role: "user", parts: [{ text: "Contexto de la conversación:\n" + conversation + "\n\nConsulta que debes investigar:\n" + prompt }] }],
+            tools: [{ google_search: {} }],
+            generationConfig: { maxOutputTokens: 4096, thinkingConfig: ref.model.startsWith("gemini-2.5") ? { thinkingBudget: 4096 } : { thinkingLevel: "medium" } },
+          }),
+          signal: AbortSignal.timeout(30000),
         });
-      if (answer && sources.length > 0) return { ok: true, value: { answer, sources: sources.slice(0, 8), queries: (candidate?.groundingMetadata?.webSearchQueries ?? []).filter(Boolean).slice(0, 5) } };
-      failures.push({ ok: false, status: 502, provider: "gemini", model: ref.model, reason: "invalid_response" });
-    } catch (error) {
-      console.error("Gemini web search " + ref.model + " failed", error);
-      failures.push({ ok: false, status: 0, provider: "gemini", model: ref.model, reason: "network" });
+        if (!response.ok) {
+          failures.push({ ok: false, status: response.status, provider: "gemini", model: ref.model });
+          if (!shouldTryNextModel(response.status)) break;
+          continue;
+        }
+        const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> }; groundingMetadata?: { groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>; webSearchQueries?: string[] } }> };
+        const candidate = payload.candidates?.[0];
+        const answer = (candidate?.content?.parts ?? []).filter((part) => !part.thought && typeof part.text === "string").map((part) => part.text).join("").trim();
+        const sources = candidate ? extractGroundedSources(candidate) : [];
+        if (answer && sources.length) {
+          return { ok: true, value: { answer, sources, queries: (candidate?.groundingMetadata?.webSearchQueries ?? []).filter(Boolean).slice(0, 5), images: await imagesPromise } };
+        }
+        failures.push({ ok: false, status: 502, provider: "gemini", model: ref.model, reason: "invalid_response" });
+      } catch (error) {
+        console.error("Kero Gemini web search failed", error);
+        failures.push({ ok: false, status: 0, provider: "gemini", model: ref.model, reason: "network" });
+      }
     }
   }
-  return { ok: true, value: duckDuckGoSearchLink(prompt, "DuckDuckGo no encontró un resumen instantáneo para esta consulta y el proveedor de búsqueda con IA no está disponible ahora. Para no inventar resultados, puedes abrir la búsqueda completa directamente en DuckDuckGo.") };
+
+  const images = await imagesPromise;
+  const diagnostics = failures.length ? describeFailures(failures) : "No hay una conexión de búsqueda web verificable configurada.";
+  return { ok: true, value: { answer: "No pude completar una búsqueda web con fuentes verificables. " + diagnostics + " No voy a presentar resultados inventados.", sources: [], queries: [prompt], images } };
 }
 
 
