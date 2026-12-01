@@ -158,13 +158,13 @@ function requestsWebSearch(prompt: string): boolean {
   const text = prompt.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
   if (!text || /\b(no\s+(?:quiero\s+)?(?:busques|buscar|investigar|consultar)|deja\s+de\s+buscar)\b/.test(text)) return false;
 
-  // A direct search verb is sufficient: users should not have to append
-  // "en la web" to an ordinary request such as "busca cualquier cosa".
+  // Crear una web, app o juego no es una petición de búsqueda.
+  // La palabra "web" por sí sola nunca activa el buscador.
+  const buildIntent = /\b(?:haz|hazme|hacer|crea|creame|crear|construye|construir|disena|disenar|programa|programar|desarrolla|desarrollar|quiero|necesito|prepara|arma)\b[\s\S]{0,55}\b(?:web|sitio|pagina|juego|app|aplicacion)\b/.test(text);
+  const explicitResearch = /\b(?:busca|buscar|buscame|investiga|investigar|consulta|consultar|averigua|localiza|encuentra|verifica|comprueba)\b[\s\S]{0,45}\b(?:en internet|en la web|fuentes|informacion|noticias|datos|sobre)\b/.test(text);
   const directSearch = /\b(busca(?:r|me|nos|n|ndo|queda)?|investiga(?:r|cion)?|consulta(?:r)?|averigua|localiza|encuentra|verifica|comprueba)\b/.test(text);
-  const webIntent = /\b(web|internet|noticias|fuentes|actualidad|informacion|informacion actual|en linea|online)\b/.test(text);
-  const currentFactIntent = /\b(hoy|ahora|actual|actuales|actualizado|actualizada|ultimo|ultima|ultimos|ultimas|reciente|recientes|precio|cotizacion|clima|pronostico|version actual)\b/.test(text);
 
-  return directSearch || webIntent || currentFactIntent;
+  return explicitResearch || (directSearch && !buildIntent);
 }
 
 function asksAboutAttachedImage(prompt: string): boolean {
