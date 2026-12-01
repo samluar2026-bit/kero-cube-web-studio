@@ -89,7 +89,7 @@ async function searchDuckDuckGoInstant(prompt: string): Promise<GroundedWebResul
     const answerParts = [data.AbstractText?.trim(), ...((data.RelatedTopics ?? []).map((item) => item.Text?.trim()).filter(Boolean) as string[]).slice(0, 3)];
     const answer = answerParts.filter(Boolean).join("\n\n");
     if (!answer || sources.length === 0) return null;
-    return { answer, sources, queries: [prompt] };
+    return { answer, sources, queries: [prompt], images: [] };
   } catch (error) {
     console.warn("DuckDuckGo Instant Answer unavailable; trying the next search provider", error);
     return null;
@@ -101,6 +101,7 @@ function duckDuckGoSearchLink(prompt: string, message: string): GroundedWebResul
     answer: message,
     sources: [{ title: "Abrir búsqueda completa en DuckDuckGo", uri: "https://duckduckgo.com/?q=" + encodeURIComponent(prompt), domain: "duckduckgo.com" }],
     queries: [prompt],
+    images: [],
   };
 }
 
