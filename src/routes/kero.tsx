@@ -638,7 +638,7 @@ function KeroStudio() {
           patchKero(keroId, { status: "chat", reply: "No pude completar una búsqueda web verificable. " + searched.error });
           return;
         }
-        patchKero(keroId, { status: "webResults", reply: searched.value.answer, webSources: searched.value.sources, searchQueries: searched.value.queries });
+        patchKero(keroId, { status: "webResults", reply: searched.value.answer, webSources: searched.value.sources, webImages: searched.value.images, searchQueries: searched.value.queries });
         return;
       }
 
