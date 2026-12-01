@@ -70,56 +70,6 @@ function describeFailures(failures: Extract<Attempt<never>, { ok: false }>[]): s
 export type GroundedWebSource = { title: string; uri: string; domain: string };
 export type GroundedWebResult = { answer: string; sources: GroundedWebSource[]; queries: string[]; images: KeroWebImage[] };
 
-/** Free DuckDuckGo Instant Answer fallback. This is not a full SERP API. */
-async function searchDuckDuckGoInstant(prompt: string): Promise<GroundedWebResult | null> {
-  try {
-    const endpoint = "https://api.duckduckgo.com/?q=" + encodeURIComponent(prompt) + "&format=json&no_html=1&skip_disambig=1";
-    const response = await fetch(endpoint, { headers: { Accept: "application/json" } });
-    if (!response.ok) return null;
-    const data = await response.json() as {
-      Heading?: string;
-      AbstractText?: string;
-      AbstractURL?: string;
-      AbstractSource?: string;
-      Results?: Array<{ FirstURL?: string; Text?: string }>;
-      RelatedTopics?: Array<{ FirstURL?: string; Text?: string; Topics?: Array<{ FirstURL?: string; Text?: string }> }>;
-    };
-    const candidates: Array<{ uri?: string; title?: string }> = [];
-    if (data.AbstractURL) candidates.push({ uri: data.AbstractURL, title: data.AbstractSource || data.Heading || "Resumen de DuckDuckGo" });
-    for (const item of data.Results ?? []) candidates.push({ ...(item.FirstURL ? { uri: item.FirstURL } : {}), ...(item.Text ? { title: item.Text } : {}) });
-    for (const item of data.RelatedTopics ?? []) {
-      if (item.FirstURL) candidates.push({ ...(item.FirstURL ? { uri: item.FirstURL } : {}), ...(item.Text ? { title: item.Text } : {}) });
-      for (const nested of item.Topics ?? []) candidates.push({ ...(nested.FirstURL ? { uri: nested.FirstURL } : {}), ...(nested.Text ? { title: nested.Text } : {}) });
-    }
-    const seen = new Set<string>();
-    const sources = candidates
-      .filter((item): item is { uri: string; title?: string } => Boolean(item.uri && /^https?:\/\//i.test(item.uri)))
-      .filter((item) => { if (seen.has(item.uri)) return false; seen.add(item.uri); return true; })
-      .slice(0, 8)
-      .map((item) => {
-        let domain = item.uri;
-        try { domain = new URL(item.uri).hostname.replace(/^www\./, ""); } catch { /* use URL text as fallback */ }
-        return { title: item.title?.trim() || domain, uri: item.uri, domain };
-      });
-    const answerParts = [data.AbstractText?.trim(), ...((data.RelatedTopics ?? []).map((item) => item.Text?.trim()).filter(Boolean) as string[]).slice(0, 3)];
-    const answer = answerParts.filter(Boolean).join("\n\n");
-    if (!answer || sources.length === 0) return null;
-    return { answer, sources, queries: [prompt], images: [] };
-  } catch (error) {
-    console.warn("DuckDuckGo Instant Answer unavailable; trying the next search provider", error);
-    return null;
-  }
-}
-
-function duckDuckGoSearchLink(prompt: string, message: string): GroundedWebResult {
-  return {
-    answer: message,
-    sources: [{ title: "Abrir búsqueda completa en DuckDuckGo", uri: "https://duckduckgo.com/?q=" + encodeURIComponent(prompt), domain: "duckduckgo.com" }],
-    queries: [prompt],
-    images: [],
-  };
-}
-
 /** Runs a real Google Search-grounded Gemini request and returns only provider-supplied source URLs. */
 export async function generateGroundedWebAnswer(prompt: string, conversation: string): Promise<GeminiResult<GroundedWebResult>> {
   const imagesPromise = searchKeroWebImages(prompt);
@@ -404,74 +354,6 @@ async function callGroqAgentFallback(
   }
 }
 
-function decodeSearchHtml(value: string): string {
-  return value
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCodePoint(parseInt(code, 16)))
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Real HTML search-results fallback; unlike Instant Answer, it retrieves individual result pages and snippets. */
-async function searchDuckDuckGoHtml(prompt: string): Promise<GroundedWebResult | null> {
-  try {
-    const endpoint = "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(prompt);
-    const response = await fetch(endpoint, {
-      headers: {
-        Accept: "text/html",
-        "User-Agent": "Mozilla/5.0 (compatible; KeroSearch/1.0)",
-      },
-    });
-    if (!response.ok) return null;
-    const html = await response.text();
-    const titlePattern = /<a\b[^>]*class=["'][^"']*result__a[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
-    const snippets = [...html.matchAll(/<a\b[^>]*class=["'][^"']*result__snippet[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi)]
-      .map((match) => decodeSearchHtml(match[1] ?? ""));
-    const sources: GroundedWebSource[] = [];
-    const seen = new Set<string>();
-    let match: RegExpExecArray | null;
-    while ((match = titlePattern.exec(html)) && sources.length < 8) {
-      let uri = (match[1] ?? "").replace(/&amp;/g, "&");
-      try {
-        const parsed = new URL(uri, "https://html.duckduckgo.com");
-        if (parsed.hostname.endsWith("duckduckgo.com")) {
-          const target = parsed.searchParams.get("uddg");
-          if (target) uri = target;
-        } else {
-          uri = parsed.toString();
-        }
-        const finalUrl = new URL(uri);
-        if (!["http:", "https:"].includes(finalUrl.protocol) || finalUrl.hostname.endsWith("duckduckgo.com") || seen.has(uri)) continue;
-        seen.add(uri);
-        const title = decodeSearchHtml(match[2] ?? "") || finalUrl.hostname;
-        const snippet = snippets[sources.length] || "";
-        sources.push({
-          title: snippet ? title + " · " + snippet : title,
-          uri,
-          domain: finalUrl.hostname.replace(/^www\./, ""),
-        });
-      } catch {
-        continue;
-      }
-    }
-    if (!sources.length) return null;
-    return {
-      answer: "Resultados de búsqueda de DuckDuckGo. Son títulos y fragmentos de resultados; no equivalen a haber leído las páginas completas.",
-      sources,
-      queries: [prompt],
-    };
-  } catch (error) {
-    console.warn("DuckDuckGo HTML search unavailable", error);
-    return null;
-  }
-}
-
 /** Gemini is the primary conversational model; Groq is used only if Gemini is unavailable. */
 export async function generateAgentAnswer(
   prompt: string,
@@ -509,27 +391,10 @@ export async function generateAgentAnswer(
       true,
     );
     if (!result) {
-      const webResults = await searchDuckDuckGoHtml(prompt);
-      if (webResults?.sources.length) {
-        const sourceContext = "La siguiente información procede de resultados de búsqueda de DuckDuckGo. Son fragmentos y títulos, no páginas completas. Úsalos como contexto provisional, no afirmes haber abierto los enlaces. Incluye solo afirmaciones respaldadas por estos fragmentos.\n"
-          + webResults.sources.map((source) => "- " + source.title + " (" + source.domain + "): " + source.uri).join("\n");
-        const summary = await callGeminiAgent(prompt, conversation, system + "\n\n" + sourceContext, false);
-        if (summary?.answer) {
-          return {
-            ok: true,
-            value: {
-              answer: summary.answer + "\n\n*Búsqueda: DuckDuckGo. Se muestran títulos y fragmentos; las páginas no se han verificado completas.*",
-              sources: webResults.sources,
-              searched: true,
-              searchAvailable: true,
-            },
-          };
-        }
-      }
       return {
         ok: true,
         value: {
-          answer: "Intenté buscar en la web, pero ni Google Search ni el buscador alternativo devolvieron resultados verificables esta vez. No voy a inventar fuentes. Puedes volver a intentarlo en un momento.",
+          answer: "Intenté buscar con Google Search, pero no recibí resultados con fuentes verificables esta vez. No voy a inventar información ni mezclar otro buscador. Puedes volver a intentarlo en un momento.",
           sources: [],
           searched: false,
           searchAvailable: false,
