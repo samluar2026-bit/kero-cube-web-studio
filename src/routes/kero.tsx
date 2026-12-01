@@ -154,17 +154,6 @@ function describeUnexpectedError(error: unknown, phase: string): string {
   return "Falló la fase de " + phase + ". " + detail;
 }
 
-function requestsWebSearch(prompt: string): boolean {
-  const text = prompt.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-  if (!text || /\b(no\s+(?:quiero\s+)?(?:busques|buscar|investigar|consultar)|deja\s+de\s+buscar)\b/.test(text)) return false;
-
-  // Crear una web, app o juego no es una petición de búsqueda.
-  // La palabra "web" por sí sola nunca activa el buscador.
-  const buildIntent = /\b(?:haz|hazme|hacer|crea|creame|crear|construye|construir|disena|disenar|programa|programar|desarrolla|desarrollar|quiero|necesito|prepara|arma)\b[\s\S]{0,55}\b(?:web|sitio|pagina|juego|app|aplicacion)\b/.test(text);
-  const directSearch = /\b(busca(?:r|me|nos|n|ndo|queda)?|investiga(?:r|cion)?|consulta(?:r)?|averigua|localiza|encuentra|verifica|comprueba)\b/.test(text);
-
-  return directSearch && !buildIntent;
-}
 
 function asksAboutAttachedImage(prompt: string): boolean {
   return /\b(qué|que)\s+(ves|hay|aparece|sale|se ve|contiene)|\b(describe|analiza|examina|lee|identifica|reconoce)\b[\s\S]{0,50}\b(imagen|foto|fotografía|captura|archivo|aquí|esto|esta)\b|\b(imagen|foto|fotografía|captura)\b[\s\S]{0,50}\b(qué|que)\b/i.test(prompt)
@@ -638,17 +627,6 @@ function KeroStudio() {
         return;
       }
 
-      if (requestsWebSearch(prompt)) {
-        patchKero(keroId, { status: "searching" });
-        const searched = await webSearchFn({ data: { prompt, history } });
-        if (!searched.ok) {
-          patchKero(keroId, { status: "chat", reply: "No pude completar una búsqueda web verificable. " + searched.error });
-          return;
-        }
-        patchKero(keroId, { status: "webResults", reply: searched.value.answer, webSources: searched.value.sources, webImages: searched.value.images, searchQueries: searched.value.queries });
-        return;
-      }
-
       const currentCredits = refreshCredits();
       setCredits(currentCredits);
 
@@ -666,6 +644,16 @@ function KeroStudio() {
       });
       if (!reply.ok) {
         patchKero(keroId, { status: "error", error: reply.error });
+        return;
+      }
+      if (reply.value.intent === "web_search") {
+        patchKero(keroId, { status: "searching" });
+        const searched = await webSearchFn({ data: { prompt, history } });
+        if (!searched.ok) {
+          patchKero(keroId, { status: "chat", reply: "No pude completar una búsqueda web verificable. " + searched.error });
+          return;
+        }
+        patchKero(keroId, { status: "webResults", reply: searched.value.answer, webSources: searched.value.sources, webImages: searched.value.images, searchQueries: searched.value.queries });
         return;
       }
       if (reply.value.intent === "build" && mode === "chat") {
