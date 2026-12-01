@@ -243,6 +243,44 @@ export function KeroTurnView({
             <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
           </div>
         )}
+        {status === "thinking" && <KeroWorking label="Kero está pensando…" />}
+        {status === "building" && (
+          <div className="space-y-3">
+            {plan?.complex && <KeroComplexWorking />}
+            <KeroCanvasGenerating editing={plan?.operation === "edit"} />
+          </div>
+        )}
+        {status === "checking" && (
+          <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-3 text-sm">
+            <CircleX className="h-5 w-5 shrink-0 text-destructive" />
+            <KeroWorking label="Buscando errores y corrigiendo el código…" />
+          </div>
+        )}
+        {(status === "react" || turn.reactSeconds !== undefined) && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 px-3 py-3" role="status">
+            <KeroLogo className={status === "react" ? "kero-ghost h-8 w-8 shrink-0" : "h-8 w-8 shrink-0"} />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">{status === "react" ? "Haciendo la exportación React y JSX…" : "Exportación React y JSX lista"}</p>
+              <p className="text-xs text-muted-foreground">react/KeroSite.jsx · Vista aislada</p>
+            </div>
+            <span className="font-mono text-xs tabular-nums text-muted-foreground">{(turn.reactSeconds ?? Math.max(0, (now - (turn.reactStartedAt ?? now)) / 1000)).toFixed(2)} s</span>
+          </div>
+        )}
+        {turn.touches && turn.touches.length > 0 && (
+          <FinishingTouches touches={turn.touches} shown={turn.touchesShown ?? 0} done={status !== "finishing"} />
+        )}
+        {status === "waiting" && turn.timerDurationSeconds !== undefined && turn.timerStartedAt !== undefined && (
+          <div className="flex items-center gap-3 rounded-xl border bg-card p-4 shadow-card animate-in fade-in slide-in-from-bottom-2 duration-500">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <Timer className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">Kero empezará a crear tu web cuando termine</p>
+              <p className="text-xs text-muted-foreground">"Temporizador en marcha"</p>
+            </div>
+            <span className="font-mono text-xl font-bold tabular-nums">{timerLabel}</span>
+          </div>
+        )}
         {turn.webSources && turn.webSources.length > 0 && (
           <section className="space-y-2 rounded-xl border bg-card p-3 shadow-card">
             <div className="flex items-center gap-2"><KeroLogo className="h-5 w-5" /><p className="text-sm font-semibold">Resultados de la web</p><span className="ml-auto text-xs text-muted-foreground">{turn.webSources.length} fuentes</span></div>
@@ -285,38 +323,6 @@ export function KeroTurnView({
             >
               <ThumbsDown className="h-4 w-4" />
             </button>
-          </div>
-        )}
-
-        {status === "thinking" && <KeroWorking label="Kero está pensando…" />}
-        {(status === "react" || turn.reactSeconds !== undefined) && (
-          <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 px-3 py-3" role="status">
-            <KeroLogo className={status === "react" ? "kero-ghost h-8 w-8 shrink-0" : "h-8 w-8 shrink-0"} />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">{status === "react" ? "Haciendo la exportación React y JSX…" : "Exportación React y JSX lista"}</p>
-              <p className="text-xs text-muted-foreground">react/KeroSite.jsx · Vista aislada</p>
-            </div>
-            <span className="font-mono text-xs tabular-nums text-muted-foreground">{(turn.reactSeconds ?? Math.max(0, (now - (turn.reactStartedAt ?? now)) / 1000)).toFixed(2)} s</span>
-          </div>
-        )}
-        {status === "checking" && (
-          <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-3 text-sm">
-            <CircleX className="h-5 w-5 shrink-0 text-destructive" />
-            <KeroWorking label="Buscando errores y corrigiendo el código…" />
-          </div>
-        )}
-        {status === "waiting" && turn.timerDurationSeconds !== undefined && turn.timerStartedAt !== undefined && (
-          <div className="flex items-center gap-3 rounded-xl border bg-card p-4 shadow-card animate-in fade-in slide-in-from-bottom-2 duration-500">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Timer className="h-5 w-5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">Kero empezará a crear tu web cuando termine</p>
-              <p className="text-xs text-muted-foreground">
-                "Temporizador en marcha"
-              </p>
-            </div>
-            <span className="font-mono text-xl font-bold tabular-nums">{timerLabel}</span>
           </div>
         )}
 
@@ -370,8 +376,6 @@ export function KeroTurnView({
               </ToolContent>
             </Tool>
 
-            {status === "building" && <KeroCanvasGenerating editing={turn.plan?.operation === "edit"} /> }
-
             {turn.files && turn.files.length > 0 && (
               <ul className="divide-y overflow-hidden rounded-lg border bg-card">
                 {turn.files.map((f) => (
@@ -388,10 +392,6 @@ export function KeroTurnView({
               </ul>
             )}
           </div>
-        )}
-
-        {turn.touches && turn.touches.length > 0 && (
-          <FinishingTouches touches={turn.touches} shown={turn.touchesShown ?? 0} done={status !== "finishing"} />
         )}
 
         {status === "paused" && (

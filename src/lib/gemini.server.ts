@@ -1,5 +1,6 @@
 // Server-only: calls Gemini, then Groq, through the connector gateway. Quota and outages
 // silently move to the next available model; the user only sees an error if every model fails.
+import { GatewayError, streamChatCompletion } from "@lovable.dev/ai-gateway";
 import { modelChain, shouldTryNextModel, type ModelRef } from "./model-chain";
 
 const GEMINI_URL = "https://connector-gateway.lovable.dev/udc_google_ai_studio";
@@ -647,73 +648,53 @@ export async function generateJson<T>(opts: GenerateOptions): Promise<GeminiResu
     if (!shouldTryNextModel(attempt.status)) break;
   }
   // Lovable AI Gateway is an additional last resort only for edits to an existing website.
-  // Reuse the project's server-side LOVABLE_API_KEY; never expose it to the browser.
   if (opts.extendedFallback) {
-    const gatewayAttempt = await callLovableAiGateway<T>(opts, lovableKey);
+    const gatewayAttempt = await callLovableAiGateway<T>(opts);
     if (gatewayAttempt.ok) return gatewayAttempt;
     failures.push(gatewayAttempt);
   }
   return { ok: false, error: describeFailures(failures) };
 }
 
-async function callLovableAiGateway<T>(
-  opts: GenerateOptions,
-  lovableKey: string,
-): Promise<Attempt<T>> {
-  const model = "google/gemini-3.7-flash";
-  const messages = [
-    {
-      role: "system",
-      content: opts.system + "\n\nResponde SOLO con un objeto JSON válido que siga este esquema: " + JSON.stringify(toJsonSchema(opts.schema)),
-    },
-    {
-      role: "user",
-      content: opts.parts.map((part) =>
-        "text" in part
-          ? part.text
-          : "[La imagen adjunta no se admite en este respaldo de texto.]",
-      ).join("\n\n"),
-    },
-  ];
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 28_000);
+async function callLovableAiGateway<T>(opts: GenerateOptions): Promise<Attempt<T>> {
+  const model = "google/gemini-3.7-flash" as const;
   try {
-    const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + lovableKey,
-        "Lovable-API-Key": lovableKey,
-        "X-Lovable-AIG-SDK": "vercel-ai-sdk",
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: 0.2,
-        max_tokens: opts.maxOutputTokens ?? 8192,
-        response_format: { type: "json_object" },
-      }),
+    // Streaming keeps long edits alive. Do not arm a timeout: an aborted
+    // generation may still finish remotely and its outcome would be unknown.
+    const stream = await streamChatCompletion({
+      model,
+      messages: [
+        {
+          role: "system",
+          content: opts.system + "\n\nResponde SOLO con un objeto JSON válido que siga este esquema: " + JSON.stringify(toJsonSchema(opts.schema)),
+        },
+        {
+          role: "user",
+          content: opts.parts.map((part) =>
+            "text" in part
+              ? part.text
+              : "[La imagen adjunta no se admite en este respaldo de texto.]",
+          ).join("\n\n"),
+        },
+      ],
+      temperature: 0.2,
+      max_tokens: opts.maxOutputTokens ?? 8192,
+      response_format: { type: "json_object" },
     });
-    if (!response.ok) {
-      const detail = (await response.text()).slice(0, 400);
-      console.error("Lovable AI Gateway " + model + " [" + response.status + "]: " + detail);
-      return { ok: false, status: response.status, provider: "lovable", model };
+    let output = "";
+    let truncated = false;
+    for await (const event of stream) {
+      if (!("choices" in event)) continue;
+      for (const choice of event.choices) {
+        output += choice.delta.content ?? "";
+        truncated ||= choice.finish_reason === "length";
+      }
     }
-    const payload = await response.json() as {
-      choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> }; finish_reason?: string }>;
-    };
-    const content = payload.choices?.[0]?.message?.content;
-    const output = typeof content === "string"
-      ? content
-      : (content ?? []).filter((part) => part.type === "text" && typeof part.text === "string").map((part) => part.text).join("");
-    return parse<T>(output ?? "", payload.choices?.[0]?.finish_reason === "length", { provider: "lovable", model });
+    return parse<T>(output, truncated, { provider: "lovable", model });
   } catch (error) {
+    const status = error instanceof GatewayError ? error.httpStatus ?? 0 : 0;
     console.error("Lovable AI Gateway request failed", error);
-    return { ok: false, status: 0, provider: "lovable", model, reason: "network" };
-  } finally {
-    clearTimeout(timeout);
+    return { ok: false, status, provider: "lovable", model, reason: status === 400 ? "invalid_response" : "network" };
   }
 }
 
@@ -803,7 +784,7 @@ async function callModel<T>(ref: ModelRef, opts: GenerateOptions, lovableKey: st
   }
 }
 
-function parse<T>(text: string, truncated: boolean, ref: { provider: Attempt<never>["provider"]; model: string }): Attempt<T> {
+function parse<T>(text: string, truncated: boolean, ref: { provider: ModelRef["provider"] | "lovable"; model: string }): Attempt<T> {
   if (!text) return { ok: false, status: 502, provider: ref.provider, model: ref.model, reason: "invalid_response", truncated };
   try {
     return { ok: true, value: JSON.parse(text) as T };
