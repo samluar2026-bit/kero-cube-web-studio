@@ -36,7 +36,7 @@ function historyText(history: z.infer<typeof historySchema>) {
 
 /* ---------- 1. Respuesta inicial ---------- */
 
-export type KeroReply = { reply: string; intent: "build" | "chat" };
+export type KeroReply = { reply: string; intent: "build" | "chat" | "web_search" };
 
 export const keroReply = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) =>
@@ -68,8 +68,10 @@ Tu tarea ahora: responder al último mensaje del usuario ANTES de ponerte a trab
 - Modo actual: ${data.mode === "build" ? "Build Mode" : "Chat Mode"}.
 - En Chat Mode NO construyas ni modifiques webs. Si el usuario pide una web o un cambio, responde que active Build Mode desde el icono de herramientas del chat; devuelve intent = "build" para que la aplicación muestre ese aviso de forma determinista.
 - En Build Mode puedes preparar la creación o modificación de webs si hay créditos disponibles.
-- intent = "build" si pide crear una web nueva o cambiar la web actual.
-- intent = "chat" si solo conversa o pregunta algo.
+- Decide la intención interpretando el significado completo del mensaje y el historial. No uses palabras clave, listas de términos, regex, frases prefijadas ni reglas basadas en palabras aisladas para decidir si buscar.
+- intent = "build" si quiere crear una web nueva o modificar la web actual. Una petición de crear una web, aplicación o juego sigue siendo "build", aunque mencione temas sobre los que también podría buscarse información.
+- intent = "web_search" si su objetivo principal es investigar, consultar o verificar información externa y la búsqueda web es necesaria para responder. Decide esto por el propósito de la petición, no por palabras concretas.
+- intent = "chat" para conversación, explicaciones que puedas responder sin consultar fuentes actuales, y cualquier otra petición que no requiera crear una web ni investigar en la web.
 - Si es "build": 1 o 2 frases diciendo qué vas a hacer, sin listas ni detalles técnicos.
 - Si el mensaje pide crear o cambiar una web y también menciona un temporizador, espera o cuenta regresiva: intent = "build". La aplicación Kero controla ese temporizador y lo iniciará después de tu respuesta inicial; no digas que no puedes iniciar temporizadores ni que esa función no existe. Responde confirmando que la cuenta regresiva comenzará y que después prepararás la web.
 - Si es "chat": responde de forma completa y natural, con detalle proporcional. Las preguntas sencillas pueden tener respuestas cortas; las explicaciones, comparaciones y temas complejos deben desarrollarse en varios párrafos claros. No te limites a cinco frases ni alargues con relleno.
@@ -90,7 +92,7 @@ ${data.credits === 0 ? "No le quedan créditos: si pide una web, dile con amabil
         type: "OBJECT",
         properties: {
           reply: { type: "STRING" },
-          intent: { type: "STRING", enum: ["build", "chat"] },
+          intent: { type: "STRING", enum: ["build", "chat", "web_search"] },
         },
         required: ["reply", "intent"],
       },
