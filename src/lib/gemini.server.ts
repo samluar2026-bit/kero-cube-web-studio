@@ -26,29 +26,44 @@ type Attempt<T> =
   | { ok: false; status: number; provider: ModelRef["provider"] | "lovable"; model: string; reason?: "missing_key" | "network" | "invalid_response"; truncated?: boolean };
 
 function describeFailures(failures: Extract<Attempt<never>, { ok: false }>[]): string {
-  const groups = new Map<string, { provider: string; statuses: Set<number>; reasons: Set<string> }>();
-  for (const failure of failures) {
-    const group = groups.get(failure.provider) ?? { provider: failure.provider === "gemini" ? "Gemini" : failure.provider === "lovable" ? "Lovable AI Gateway" : "Groq", statuses: new Set<number>(), reasons: new Set<string>() };
-    if (failure.status > 0) group.statuses.add(failure.status);
-    if (failure.reason) group.reasons.add(failure.reason);
-    groups.set(failure.provider, group);
+  if (failures.some((failure) => failure.truncated)) {
+    return "La respuesta generada superó el límite de longitud. Pide una versión más sencilla.";
   }
-  const details = [...groups.values()].map((group) => {
-    const reasons = [...group.reasons].map((reason) => reason === "missing_key" ? "falta la credencial del proveedor" : reason === "network" ? "fallo de red o del gateway" : "respuesta inválida del proveedor");
-    const statuses = [...group.statuses].map((status) => {
-      if (status === 400) return "HTTP 400: petición rechazada";
-      if (status === 401) return "HTTP 401: credencial no autorizada";
-      if (status === 403) return "HTTP 403: permiso denegado";
-      if (status === 404) return "HTTP 404: modelo o endpoint no disponible";
-      if (status === 408) return "HTTP 408: tiempo de espera agotado";
-      if (status === 429) return "HTTP 429: límite o cuota alcanzados";
-      if (status >= 500) return "HTTP " + status + ": error interno del proveedor";
-      return "HTTP " + status + ": error del proveedor";
+
+  const providerNames: Record<string, string> = {
+    gemini: "Gemini",
+    groq: "Groq",
+    lovable: "Lovable AI Gateway",
+  };
+  const grouped = new Map<string, Extract<Attempt<never>, { ok: false }>[]>();
+  for (const failure of failures) {
+    const items = grouped.get(failure.provider) ?? [];
+    items.push(failure);
+    grouped.set(failure.provider, items);
+  }
+
+  const details = [...grouped.entries()].map(([provider, attempts]) => {
+    const modelDetails = attempts.map((failure) => {
+      let detail = "";
+      if (failure.reason === "missing_key") detail = "falta la credencial";
+      else if (failure.reason === "network") detail = "fallo de red o del gateway";
+      else if (failure.status === 429) detail = "HTTP 429: este modelo aplicó un límite temporal; no demuestra que toda la cuota del proveedor esté agotada";
+      else if (failure.status === 400) detail = "HTTP 400: petición rechazada";
+      else if (failure.status === 401) detail = "HTTP 401: credencial no autorizada";
+      else if (failure.status === 403) detail = "HTTP 403: permiso denegado";
+      else if (failure.status === 404) detail = "HTTP 404: modelo o endpoint no disponible";
+      else if (failure.status === 408) detail = "HTTP 408: tiempo de espera agotado";
+      else if (failure.status >= 500) detail = "HTTP " + failure.status + ": error interno del proveedor";
+      else if (failure.status > 0) detail = "HTTP " + failure.status + ": error del proveedor";
+      else detail = "fallo sin código disponible";
+      return failure.model + ": " + detail;
     });
-    return group.provider + ": " + ([...new Set([...reasons, ...statuses])].join(", ") || "fallo sin código disponible");
+    return (providerNames[provider] ?? provider) + ": " + modelDetails.join("; ");
   });
-  if (failures.some((failure) => failure.truncated)) return "La respuesta generada superó el límite de longitud. Pide una versión más sencilla.";
-  return details.length ? "Kero no pudo completar la petición. Diagnóstico: " + details.join(" | ") + "." : "Kero no pudo completar la petición: no se recibió información de error del proveedor.";
+
+  return details.length
+    ? "Kero no pudo completar la petición. Diagnóstico por modelo: " + details.join(" | ") + "."
+    : "Kero no pudo completar la petición: no se recibió información de error del proveedor.";
 }
 
 
