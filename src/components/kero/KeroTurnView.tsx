@@ -40,6 +40,7 @@ export type KeroTurn = {
   timerStartedAt?: number;
   reviewSummary?: string;
   webSources?: { title: string; uri: string; domain: string }[];
+  webImages?: { url: string; title: string; author: string; license: string; licenseUrl: string; sourceUrl: string }[];
   searchQueries?: string[];
 };
 
