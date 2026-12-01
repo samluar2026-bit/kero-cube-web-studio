@@ -155,8 +155,16 @@ function describeUnexpectedError(error: unknown, phase: string): string {
 }
 
 function requestsWebSearch(prompt: string): boolean {
-  return /\b(busca|buscar|búscame|investiga|consulta)\b[\s\S]{0,90}\b(en la web|en internet|noticias|fuentes)\b/i.test(prompt)
-    || /\b(busca|buscar|búscame)\s+(?:en\s+)?(?:la\s+)?web\b/i.test(prompt);
+  const text = prompt.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  if (!text || /\b(no\s+(?:quiero\s+)?(?:busques|buscar|investigar|consultar)|deja\s+de\s+buscar)\b/.test(text)) return false;
+
+  // A direct search verb is sufficient: users should not have to append
+  // "en la web" to an ordinary request such as "busca cualquier cosa".
+  const directSearch = /\b(busca(?:r|me|nos|n|ndo|queda)?|investiga(?:r|cion)?|consulta(?:r)?|averigua|localiza|encuentra|verifica|comprueba)\b/.test(text);
+  const webIntent = /\b(web|internet|noticias|fuentes|actualidad|informacion|informacion actual|en linea|online)\b/.test(text);
+  const currentFactIntent = /\b(hoy|ahora|actual|actuales|actualizado|actualizada|ultimo|ultima|ultimos|ultimas|reciente|recientes|precio|cotizacion|clima|pronostico|version actual)\b/.test(text);
+
+  return directSearch || webIntent || currentFactIntent;
 }
 
 function asksAboutAttachedImage(prompt: string): boolean {
