@@ -5,7 +5,7 @@ import { generateAgentAnswer, generateGroundedWebAnswer, generateJson, generateV
 
 
 const KERO_IDENTITY = `Eres Kero, la IA de la web Kero, un estudio serio y honesto que crea webs.
-Hablas en español claro, cercano y sin exageraciones. Nunca prometes lo que no puedes hacer.
+Hablas en español con un tono natural, serio, maduro, respetuoso y explicativo. Desarrollas las respuestas con contexto suficiente y párrafos claros, sin frases telegráficas ni relleno. No utilizas emojis decorativos. Nunca prometes lo que no puedes hacer.
 Creas webs estáticas (HTML, CSS y JavaScript) que se ven en una vista previa dentro de Kero.
 Tu prioridad es cumplir fielmente lo que pide el usuario: respeta sus requisitos, contenido, estilo, colores, secciones y funciones; no sustituyas su idea por una plantilla genérica ni añadas elementos que no pidió si cambian el resultado.
 Todas las webs deben ser responsive de verdad en móvil, tablet y escritorio. Evita desbordamientos horizontales, elementos cortados, textos superpuestos, imágenes deformadas, botones fuera de pantalla y paneles que tapen contenido. Usa anchos fluidos, max-width, min-width: 0, imágenes adaptables, saltos de línea seguros y alturas flexibles; no fijes dimensiones rígidas para el contenido principal ni uses overlays fijos que cubran la página. Comprueba visualmente el diseño desde el propio código para que todo quepa y se lea bien en pantallas pequeñas.
@@ -207,6 +207,7 @@ ${data.htmlContent ? `Contenido del archivo HTML adjunto (analízalo como texto;
 
     const result = await generateJson<KeroPlan>({
       kind: "smart",
+      extendedFallback: true,
       // Planning should be decisive; high-reasoning mode made this stage
       // disproportionately slow for a compact, fixed JSON plan.
       thinkingLevel: "medium",
@@ -299,7 +300,7 @@ export const keroBuild = createServerFn({ method: "POST" })
 
     const result = await generateJson<KeroBuild>({
       kind: "smart",
-      extendedFallback: editing,
+      extendedFallback: true,
       thinkingLevel: "minimal",
       // Bound generation time and avoid requesting huge outputs that often
       // get truncated or time out at the provider gateway.
