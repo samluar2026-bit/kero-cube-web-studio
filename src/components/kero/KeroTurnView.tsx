@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, CircleX, ExternalLink, FileCode2, Image as ImageIcon, Pencil, RotateCcw, Timer, ThumbsDown, ThumbsUp } from "lucide-react";
+import { AlertTriangle, Check, CircleX, ExternalLink, FileCode2, Image as ImageIcon, Pencil, RotateCcw, Search, Timer, ThumbsDown, ThumbsUp } from "lucide-react";
 
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Shimmer } from "@/components/ai-elements/shimmer";
@@ -237,9 +237,12 @@ export function KeroTurnView({
         {status === "drawing" && <KeroWorking label="Kero está dibujando tu ilustración SVG…" />}
         {status === "reading" && <KeroWorking label="Leyendo tu archivo HTML…" file />}
         {status === "searching" && (
-          <div className="flex items-center gap-3 rounded-xl border bg-card px-3 py-3 shadow-card">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center"><KeroLogo className="h-9 w-9 animate-pulse" /></span>
-            <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Buscando en la web</p><p className="text-xs text-muted-foreground">Consultando páginas y noticias actuales…</p></div>
+          <div className="kero-search-glow flex items-center gap-3 rounded-xl border bg-card px-3 py-3 shadow-card" role="status" aria-live="polite">
+            <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+              <KeroLogo className="h-8 w-8 animate-pulse" />
+              <Search className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full border border-background bg-card p-0.5 text-primary" strokeWidth={2.5} />
+            </span>
+            <div className="min-w-0 flex-1"><p className="text-sm font-semibold">Buscando en la web…</p><p className="text-xs text-muted-foreground">Consultando fuentes verificables e imágenes con licencia abierta.</p></div>
             <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
           </div>
         )}
@@ -280,6 +283,26 @@ export function KeroTurnView({
             </div>
             <span className="font-mono text-xl font-bold tabular-nums">{timerLabel}</span>
           </div>
+        )}
+        {turn.webImages && turn.webImages.length > 0 && (
+          <section className="space-y-3 rounded-xl border bg-card p-3 shadow-card">
+            <p className="text-sm font-semibold">Imágenes de Wikimedia Commons con licencia abierta</p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {turn.webImages.map((image) => (
+                <article key={image.url} className="min-w-0 overflow-hidden rounded-lg border bg-background">
+                  <a href={image.sourceUrl} target="_blank" rel="noreferrer" className="block">
+                    <img src={image.url} alt={image.title} loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                  </a>
+                  <div className="space-y-1 p-2">
+                    <p className="line-clamp-2 text-xs font-medium">{image.title}</p>
+                    <p className="text-[11px] text-muted-foreground">Autor: {image.author}</p>
+                    <a href={image.licenseUrl} target="_blank" rel="noreferrer" className="text-[11px] text-primary underline underline-offset-2">{image.license}</a>
+                    <a href={image.sourceUrl} target="_blank" rel="noreferrer" className="block text-[11px] text-muted-foreground underline underline-offset-2">Ver original</a>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
         )}
         {turn.webSources && turn.webSources.length > 0 && (
           <section className="space-y-2 rounded-xl border bg-card p-3 shadow-card">
