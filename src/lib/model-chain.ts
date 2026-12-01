@@ -13,7 +13,7 @@ export function modelChain(kind: "fast" | "smart"): ModelRef[] {
   ];
 }
 
-/** Only a bad request caused by our own input stops the chain; quota, missing model and outages move on. */
+/** Retry configured providers for authorization, quota, model and outage errors. */
 export function shouldTryNextModel(status: number): boolean {
-  return status !== 401;
+  return status !== 400 && status !== 422;
 }
